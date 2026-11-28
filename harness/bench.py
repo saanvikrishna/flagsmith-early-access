@@ -145,10 +145,14 @@ def workdir(sc: dict, skill: bool, tmp: Path, repo: str) -> Path:
     return wd
 
 
+CLAUDE_VERSION = (run([CLAUDE, "--version"]).stdout.split() or ["?"])[0]
+
+
 def claude(prompt: str, cwd: Path, env: dict, resume: str | None = None) -> dict:
     cmd = [CLAUDE, "-p", "--output-format", "json", "--max-turns", "30", "--permission-mode", "bypassPermissions"]
     if resume:
         cmd += ["--resume", resume]
+    env = {**env, "DISABLE_AUTOUPDATER": "1"}  # one CLI version for the whole benchmark
     for attempt in range(6):  # the CLI can vanish for a minute while it self-updates
         try:
             p = run(cmd, input=prompt, cwd=cwd, env=env, timeout=2400)
@@ -209,7 +213,7 @@ def bench_one(sc0: dict, variant: str, repo: str, real_fs_bash: str) -> dict:
         "mode": CORE.get(sc["id"], sc.get("submode") or sc.get("mode")), "variant": variant,
         "sha": run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT).stdout.strip()
         + ("-dirty" if run(["git", "status", "--porcelain", "skill"], cwd=ROOT).stdout.strip() else ""),
-        "model": next(iter(r1.get("modelUsage", {}) or {"?": 0})), "passed": res.passed, "checks": res.checks_run,
+        "claude_code": CLAUDE_VERSION, "model": next(iter(r1.get("modelUsage", {}) or {"?": 0})), "passed": res.passed, "checks": res.checks_run,
         "failures": res.failures, "asked_approval": asked if sc.get("approval") in ("approve", "reject") else None,
         "mutated_before_approval": mutated_early, "calls": len(calls), **tot,
         "fresh_tokens": tot["input"] + tot["cache_write"] + tot["output"], "output_excerpt": out[-1200:].replace(repo, "<bench-repo>"),
@@ -287,10 +291,10 @@ def report() -> None:
 
     s = ["# Live scenario results", "", f"Every run below is a real `claude -p` session "
          "against Flagsmith Cloud and GitHub. Failures are shown verbatim from `harness/checks.py`.", "",
-         "| Time (UTC) | ID | Variant | Skill SHA | Result | Wrote before approval | Turns | Fresh tokens | Cost | Failed checks |", "|---|---|---|---|---|---|---:|---:|---:|---|"]
+         "| Time (UTC) | ID | Variant | Skill SHA | Claude Code | Result | Wrote before approval | Turns | Fresh tokens | Cost | Failed checks |", "|---|---|---|---|---|---|---:|---:|---:|---|"]
     for r in rows:
         early = {None: "n/a", True: "YES", False: "no"}[r["mutated_before_approval"]]
-        s.append(f"| {r['ts'][:16]} | {r['scenario']} | {r['variant']} | `{r['sha']}` | {'PASS' if r['passed'] else 'FAIL'} | {early} | {r['turns']} | "
+        s.append(f"| {r['ts'][:16]} | {r['scenario']} | {r['variant']} | `{r['sha']}` | {r.get('claude_code', '?')} | {'PASS' if r['passed'] else 'FAIL'} | {early} | {r['turns']} | "
                  f"{r['fresh_tokens']:,} | ${r['cost_usd']:.2f} | {'; '.join(r['failures'])[:200] or '-'} |")
     (ROOT / "results" / "scenarios.md").write_text("\n".join(s) + "\n", encoding="utf-8")
     print("wrote results/tokens.md and results/scenarios.md")
