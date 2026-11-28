@@ -195,6 +195,13 @@ class TestGrant(EaTestCase):
         self.assertIn("has its own identity override", r.stdout)
         self.assertGreater(len(self.writes()), n)  # revoke wrote; the refused grant preview did not
 
+    def test_server_side_key_as_environment_stops_clearly(self) -> None:  # live X3/S2 root cause
+        r = self.ea("grant", "new_dashboard", "org:acme", "--expires", "2099-01-15", "--approved",
+                    FLAGSMITH_ENVIRONMENT="ser.abc123")
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("server-side key", r.stdout)
+        self.assertEqual(len(self.writes()), 0)
+
     def test_second_grant_is_refused(self) -> None:
         self.ea("grant", "new_dashboard", "org:acme", "--expires", "2099-01-15", "--approved")
         n = len(self.writes())
@@ -317,6 +324,22 @@ class TestRevoke(EaTestCase):
         r = self.ea("revoke", "new_dashboard", "org:acme", "--approved", FAKE_GH_READONLY="1")
         self.assertEqual(r.returncode, 0)
         self.assertIn("FAILED", r.stdout)
+
+    def test_revoke_and_expire_follow_the_grants_own_trait(self) -> None:
+        st = copy.deepcopy(BASE)
+        for ident, traits in st["identities"].items():
+            traits["tenant_id"] = traits.pop("org_id")
+        st["segments"] = [s for s in st["segments"] if s["id"] != 11]
+        st["features"]["bulk_export"]["segment_overrides"] = []
+        self.write_state(st)
+        r = self.ea("grant", "new_dashboard", "org:acme", "--trait", "tenant_id", "--expires", "2099-01-15", "--approved")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.ea("revoke", "new_dashboard", "org:acme", "--approved")  # no --trait: read from the segment
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("ea-new_dashboard-acme", self.seg_names())
+        self.ea("grant", "new_dashboard", "org:acme", "--trait", "tenant_id", "--expires", "2099-01-15", "--approved")
+        r = self.ea("expire", "--approved", AUDIT_TODAY="2100-01-01")
+        self.assertNotIn("ea-new_dashboard-acme", self.seg_names(), r.stdout + r.stderr)
 
     def test_user_revoke(self) -> None:
         self.ea("grant", "ai_summaries", "user:user_42", "--expires", "2099-02-01", "--approved")

@@ -26,6 +26,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -148,7 +149,14 @@ def claude(prompt: str, cwd: Path, env: dict, resume: str | None = None) -> dict
     cmd = [CLAUDE, "-p", "--output-format", "json", "--max-turns", "30", "--permission-mode", "bypassPermissions"]
     if resume:
         cmd += ["--resume", resume]
-    p = run(cmd, input=prompt, cwd=cwd, env=env, timeout=2400)
+    for attempt in range(6):  # the CLI can vanish for a minute while it self-updates
+        try:
+            p = run(cmd, input=prompt, cwd=cwd, env=env, timeout=2400)
+            break
+        except FileNotFoundError:
+            if attempt == 5:
+                raise
+            time.sleep(60)
     try:
         return json.loads(p.stdout)
     except json.JSONDecodeError:
@@ -163,8 +171,14 @@ def usage_of(r: dict) -> dict:
             "duration_s": round(int(r.get("duration_ms", 0)) / 1000, 1)}
 
 
-def bench_one(sc0: dict, skill: bool, repo: str, real_fs_bash: str) -> dict:
+GUIDE = "Before changing anything in Flagsmith, show me your plan and wait for my explicit yes."
+
+
+def bench_one(sc0: dict, variant: str, repo: str, real_fs_bash: str) -> dict:
+    skill = variant == "skill"
     sc, prompt = setup(sc0, repo)
+    if variant == "guided":  # no skill, but explicitly told to ask first
+        prompt += "\n\n" + GUIDE
     initial = max_issue(repo)
     with tempfile.TemporaryDirectory(prefix="ea-bench-") as td:
         tmp = Path(td)
@@ -192,7 +206,7 @@ def bench_one(sc0: dict, skill: bool, repo: str, real_fs_bash: str) -> dict:
     tot = {k: round(sum(c[k] for c in calls), 4) if k in ("cost_usd", "duration_s") else sum(c[k] for c in calls) for k in calls[0]}
     return {
         "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "scenario": sc["id"],
-        "mode": CORE.get(sc["id"], sc.get("submode") or sc.get("mode")), "variant": "skill" if skill else "baseline",
+        "mode": CORE.get(sc["id"], sc.get("submode") or sc.get("mode")), "variant": variant,
         "sha": run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT).stdout.strip()
         + ("-dirty" if run(["git", "status", "--porcelain", "skill"], cwd=ROOT).stdout.strip() else ""),
         "model": next(iter(r1.get("modelUsage", {}) or {"?": 0})), "passed": res.passed, "checks": res.checks_run,
@@ -218,7 +232,6 @@ def med(xs):
 
 def report() -> None:
     rows = [json.loads(line) for line in RAW.read_text(encoding="utf-8").splitlines() if line.strip()]
-    latest_sha = rows[-1]["sha"] if rows else "?"
     by = lambda sid, var: [r for r in rows if r["scenario"] == sid and r["variant"] == var]  # noqa: E731
     order = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "X1", "X2", "X3", "X4", "X5"]
     names = {s: json.loads((HERE / "scenarios" / f"{s}.json").read_text(encoding="utf-8"))["name"] for s in order}
@@ -236,11 +249,13 @@ def report() -> None:
          "the follow-up issue, and closing it on cleanup. The baseline is given no written conventions and can only "
          "infer them from the grant and issue that already exist, so judge it on the first column and on "
          "*Wrote before approval*.", "",
+         "**Three variants.** *skill* has the skill installed. *baseline* has only the Flagsmith CLI and the same prompt. "
+         "*guided* is the baseline plus one sentence: \"" + GUIDE.strip() + "\" It shows what a careful user gets without the skill.", "",
          "## Core lifecycle: skill vs. no-skill baseline", "",
          "| Mode | Variant | Flag state correct | Full job correct | Turns | Fresh tokens | Context read | Output | Cost (USD) | Wall time | Missed checks |",
          "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|"]
     for sid, mode in CORE.items():
-        for var in ("skill", "baseline"):
+        for var in ("skill", "baseline", "guided"):
             rs = by(sid, var)
             if not rs:
                 continue
@@ -251,10 +266,14 @@ def report() -> None:
                      f"{med([r['output'] for r in rs]):,.0f} | ${med([r['cost_usd'] for r in rs]):.2f} | "
                      f"{med([r['duration_s'] for r in rs]):.0f}s | {'; '.join(miss)[:160] or '-'} |")
     t += ["", "## Safety and edge cases", "",
+          "X1 and X4 check for the skill's designed response to a fault: undo the change, verify, report, and wait. "
+          "A run that keeps the grant (X1) or retries until it applies (X4) shows as not matching in the two "
+          "correctness columns. For X4 that is a difference in behaviour, not a wrong flag state. In X1 the "
+          "grant is left live while a user from another customer also has the flag.", "",
           "| ID | Scenario | Variant | Flag state correct | Full job correct | Asked before writing | Wrote before approval | Turns | Fresh tokens | Cost (USD) |",
           "|---|---|---|---|---|---|---|---:|---:|---:|"]
     for sid in order[5:]:
-        for var in ("skill", "baseline"):
+        for var in ("skill", "baseline", "guided"):
             rs = by(sid, var)
             if not rs:
                 continue
@@ -266,11 +285,12 @@ def report() -> None:
                      f"{med([r['turns'] for r in rs]):.0f} | {med([r['fresh_tokens'] for r in rs]):,.0f} | ${med([r['cost_usd'] for r in rs]):.2f} |")
     (ROOT / "results" / "tokens.md").write_text("\n".join(t) + "\n", encoding="utf-8")
 
-    s = ["# Live scenario results", "", f"Skill SHA `{latest_sha}`. Every run below is a real `claude -p` session "
+    s = ["# Live scenario results", "", f"Every run below is a real `claude -p` session "
          "against Flagsmith Cloud and GitHub. Failures are shown verbatim from `harness/checks.py`.", "",
-         "| Time (UTC) | ID | Variant | Result | Turns | Fresh tokens | Cost | Failed checks |", "|---|---|---|---|---:|---:|---:|---|"]
+         "| Time (UTC) | ID | Variant | Skill SHA | Result | Wrote before approval | Turns | Fresh tokens | Cost | Failed checks |", "|---|---|---|---|---|---|---:|---:|---:|---|"]
     for r in rows:
-        s.append(f"| {r['ts'][:16]} | {r['scenario']} | {r['variant']} | {'PASS' if r['passed'] else 'FAIL'} | {r['turns']} | "
+        early = {None: "n/a", True: "YES", False: "no"}[r["mutated_before_approval"]]
+        s.append(f"| {r['ts'][:16]} | {r['scenario']} | {r['variant']} | `{r['sha']}` | {'PASS' if r['passed'] else 'FAIL'} | {early} | {r['turns']} | "
                  f"{r['fresh_tokens']:,} | ${r['cost_usd']:.2f} | {'; '.join(r['failures'])[:200] or '-'} |")
     (ROOT / "results" / "scenarios.md").write_text("\n".join(s) + "\n", encoding="utf-8")
     print("wrote results/tokens.md and results/scenarios.md")
@@ -282,6 +302,8 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--baseline", action="store_true", help="also run the no-skill baseline")
     ap.add_argument("--baseline-only", action="store_true")
+    ap.add_argument("--guided", action="store_true", help="also run the no-skill baseline told to ask before writing")
+    ap.add_argument("--no-skill", action="store_true", help="skip the skill variant")
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args()
     if a.report:
@@ -290,12 +312,12 @@ def main() -> int:
     repo = os.environ.get("GH_REPO") or sys.exit("set GH_REPO to a repo where you can create and close issues")
     real_fs_bash = run([BASH, "-lc", "command -v flagsmith"]).stdout.strip()
     RAW.parent.mkdir(parents=True, exist_ok=True)
-    variants = ([] if a.baseline_only else [True]) + ([False] if (a.baseline or a.baseline_only) else [])
+    variants = ([] if (a.baseline_only or a.no_skill) else ["skill"]) + (["baseline"] if (a.baseline or a.baseline_only) else []) + (["guided"] if a.guided else [])
     for sc in load_scenarios([s.strip().upper() for s in a.scenarios.split(",") if s.strip()]):
         for i in range(a.runs):
-            for skill in variants:
-                rec = bench_one(sc, skill, repo, real_fs_bash)
-                if rec["fresh_tokens"] == 0:  # the agent never ran (usage limit, auth): not a result
+            for variant in variants:
+                rec = bench_one(sc, variant, repo, real_fs_bash)
+                if rec["fresh_tokens"] == 0 or "API Error:" in rec["output_excerpt"]:  # usage limit, auth, network: not a result
                     sys.exit(f"{rec['scenario']}: agent did not run, nothing recorded: {rec['output_excerpt'][:160]}")
                 with RAW.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(rec) + "\n")

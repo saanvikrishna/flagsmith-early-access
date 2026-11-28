@@ -1,6 +1,6 @@
 ---
 name: flagsmith-early-access
-description: Grant, revoke, graduate, audit, or expire per-customer early access to a Flagsmith feature with the Flagsmith CLI - gated by a 6-line approval plan, verified with a negative control, auto-rolled-back on failure, and tracked with a GitHub expiry issue. Use when a customer, org, or user should get (or lose) a feature before general release, when a beta ends or is overdue, when a feature ships to everyone and early-access overrides need cleaning up, or when someone asks who has early access.
+description: Grant, revoke, graduate, audit, or expire per-customer early access to a Flagsmith feature with the Flagsmith CLI - gated by an approval plan, verified with a negative control, auto-rolled-back on failure, and tracked with a GitHub expiry issue. Use when a customer, org, or user should get (or lose) a feature before general release, when a beta ends or is overdue, when a feature ships to everyone and early-access overrides need cleaning up, or when someone asks who has early access.
 ---
 
 # Flagsmith Early Access
@@ -24,7 +24,7 @@ on any failure, and writes the GitHub trail. Its output is a few compact lines: 
 
 1. **Intake.** Read the request in chat, or `gh issue view <n> --json title,body --jq '{title,body}'`.
    You need: `feature`, who (`org:<customer>` or `user:<identifier>`), `expires` (YYYY-MM-DD, required for grants), and the issue number if there is one.
-   For a non-default environment, prefix commands with `FLAGSMITH_ENVIRONMENT=<sdk-key>`.
+   The configured environment is the default; every PLAN names it. Only if the request names a different one, prefix commands with `FLAGSMITH_ENVIRONMENT=<client-side key>` (never a `ser.` server key).
 2. **Org trait (org grants only, once per repo):** `ea detect`.
    It prints `trait=<t>`, or `ambiguous` / `none`. In that case, ask ONE question (which trait names the customer?) and stop. Pass `--trait <t>` when it isn't `org_id`.
 3. **Preview (read-only).** Run the mode command without `--approved`:
@@ -37,11 +37,11 @@ on any failure, and writes the GitHub trail. Its output is a few compact lines: 
    | expire | `ea expire`: revokes every overdue grant and closes stale follow-up issues |
    | audit | `ea audit`: read-only table; done after this step |
 
-   The output is either `STOP <reason>` (relay it and end), or a `PREFLIGHT` line plus a `PLAN` block.
+   The output is either a bare `STOP <reason>` (relay it and end), or a `PLAN` block ending in `Approve? (yes/no)` and `STOP awaiting approval`.
 4. **Approval gate.** Show the PLAN block **verbatim** and wait. Anything but an explicit yes: reply "Not applied." and stop.
 5. **Apply.** Re-run the identical command with `--approved`. It prints:
    - `APPLIED|REMOVED ...` / `VERIFY TARGET=... CONTROL=...` / `TRAIL ...` on success, or
-   - `ROLLED BACK (<why>)` after restoring the snapshot (report it; do not retry on your own), or
+   - `ROLLED BACK (<why>)`: the script undid its own change and re-verified (report it; do not retry on your own), or
    - `ROLLBACK INCOMPLETE`: tell the user immediately and give the snapshot path.
 6. **Report** in exactly 3 lines, starting with the script's status line quoted verbatim (`APPLIED ...`, `REMOVED ...`, `ROLLED BACK (...)` or `STOP ...`), then verification (target / control), then the trail or next step (follow-up issue, due date).
 

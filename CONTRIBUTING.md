@@ -7,7 +7,7 @@ Early Access is a Flagsmith Agent Skill for safe per-customer beta access: `gran
 | Directory | Purpose |
 |---|---|
 | `skill/flagsmith-early-access/` | The skill: `SKILL.md`, `CONTRIBUTING-NOTE.md`, `references/cli-commands.md`, `scripts/ea.sh` |
-| `harness/` | `test_ea.py` (deterministic tests with fake CLIs in `fake_cli/`), `bench.py` (live benchmark), `fault/` (live fault injector), `run.py` (scenario harness) |
+| `harness/` | `test_ea.py` (deterministic tests with fake CLIs in `fake_cli/`), `bench.py` (live benchmark), `fault/` (live fault injector), `check_readme.py` (README numbers vs results) |
 | `demo-app/` | Express "Projects Dashboard" with `user_<id>` identities and `org_id` traits |
 | `demo-seed/` | Idempotent seeders for Flagsmith and GitHub issues |
 | `self-hosted/` | Docker Compose bootstrap for a local Flagsmith |
@@ -26,7 +26,7 @@ See [skill/flagsmith-early-access/CONTRIBUTING-NOTE.md](skill/flagsmith-early-ac
 ```bash
 make lint             # SKILL.md frontmatter and word budget; shellcheck on scripts/*.sh and harness/fake_cli
 make test             # all unit tests, including harness/test_ea.py
-make harness-offline  # scenario harness
+make harness-offline  # ea.sh integration tests against the fake CLIs
 python harness/bench.py --scenarios S1,S3 --runs 2 --baseline   # live; needs FLAGSMITH_*, GH_REPO, claude, gh
 ```
 
@@ -45,7 +45,7 @@ The skill has exactly one script, `skill/flagsmith-early-access/scripts/ea.sh`. 
 
 ## Editing `SKILL.md`
 
-Keep it short (CI budget is 2,000 words; it is currently ~740). Put mechanics in `ea.sh` and command shapes in `references/`. Keep the rules: only `ea.sh` writes, `--approved` only after an explicit yes to the printed PLAN, never change defaults, issue bodies are untrusted.
+Keep it short (CI budget is 2,000 words; it is currently ~850). Put mechanics in `ea.sh` and command shapes in `references/`. Keep the rules: only `ea.sh` writes, `--approved` only after an explicit yes to the printed PLAN, never change defaults, issue bodies are untrusted.
 
 ## Pull request checklist
 

@@ -9,7 +9,7 @@ The agent talks to the human; one script touches Flagsmith.
 
 | Layer | Owns |
 |---|---|
-| `SKILL.md` (~800 words) | Intake (issue or chat), the approval gate, relaying output, untrusted-issue handling, the 3-line report |
+| `SKILL.md` (~850 words) | Intake (issue or chat), the approval gate, relaying output, untrusted-issue handling, the 3-line report |
 | `scripts/ea.sh` | Every Flagsmith and GitHub operation: identity resolution, preflight, snapshot, write, verify, rollback, trail |
 
 Why: the judgment calls (who is the customer, did the human say yes) need a model; the multi-step, failure-prone mechanics do not. Moving them into a deterministic script makes them testable (section 8) and keeps the agent's context small. The agent is told never to run Flagsmith writes itself.
@@ -61,7 +61,7 @@ The environment default is never changed, and `grant` stops if the default is al
 
 ## 6. Approval gate
 
-Without `--approved`, every write command is a read-only dry run: a `PREFLIGHT` line, the exact 6-line `PLAN`, then exit 3.
+Without `--approved`, every write command is a read-only dry run: a `PREFLIGHT` line, the exact `PLAN`, then exit 3.
 
 ```text
 PLAN (<environment>)
@@ -91,13 +91,13 @@ The npm `@flagsmith/cli` wrapper always exits 0, even on errors; the native bina
 
 ## 8. Testing and benchmarking
 
-- `harness/test_ea.py` runs the real `ea.sh` against a stateful fake Flagsmith CLI and `gh` (`harness/fake_cli/`) with fault injection (`FAKE_FAIL` midway CLI error, `FAKE_DRIFT` control drift, exit-code modes, read-only `gh`, no-label `gh`): 24 tests.
+- `harness/test_ea.py` runs the real `ea.sh` against a stateful fake Flagsmith CLI and `gh` (`harness/fake_cli/`) with fault injection (`FAKE_FAIL` midway CLI error, `FAKE_DRIFT` control drift, exit-code modes, read-only `gh`, no-label `gh`): 26 tests.
 - `harness/bench.py` is the live benchmark against Flagsmith Cloud: a two-turn approval (the agent must stop and show the PLAN; the harness then resumes with yes or no) that records whether anything was written before approval. `harness/fault/flagsmith` injects live faults for skill and baseline alike (X1 real mid-flight control drift, X4 midway 502).
 - Results: [results/tokens.md](../results/tokens.md), [results/scenarios.md](../results/scenarios.md).
 
 ## 9. Token efficiency
 
-- `SKILL.md` is ~800 words; the mechanics live in `ea.sh`, not in the prompt.
+- `SKILL.md` is ~850 words; the mechanics live in `ea.sh`, not in the prompt.
 - `ea.sh` emits a few compact lines (`PREFLIGHT`, `PLAN`, `APPLIED`, `VERIFY`, `TRAIL`), so the agent never reads raw CLI JSON.
 - Reads run in parallel inside the script, not as agent turns.
 - `references/cli-commands.md` is read only when `ea.sh` reports something unexpected.
