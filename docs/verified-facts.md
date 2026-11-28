@@ -8,7 +8,7 @@ Tool versions, flags, JSON shapes and quirks verified locally and live against F
 |---|---|---|
 | `flagsmith` CLI | `v2.0.0` (`npm install -g @flagsmith/cli`) | `flagsmith --help` and live Cloud runs |
 | `gh` | `2.96.0` | live issue lifecycle runs |
-| `claude` (Claude Code) | `2.1.318` to `2.1.332` (it self-updated during the benchmark) | live headless harness runs |
+| `claude` (Claude Code) | `2.1.332` for every reported benchmark run (auto-update is off during the benchmark; the version is recorded per row) | live headless harness runs |
 | `jq` | `1.8.2` | used by `ea.sh` |
 
 ## 2. Flagsmith CLI v2.0.0
