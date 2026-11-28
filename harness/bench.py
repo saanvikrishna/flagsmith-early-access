@@ -26,6 +26,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -148,7 +149,14 @@ def claude(prompt: str, cwd: Path, env: dict, resume: str | None = None) -> dict
     cmd = [CLAUDE, "-p", "--output-format", "json", "--max-turns", "30", "--permission-mode", "bypassPermissions"]
     if resume:
         cmd += ["--resume", resume]
-    p = run(cmd, input=prompt, cwd=cwd, env=env, timeout=2400)
+    for attempt in range(6):  # the CLI can vanish for a minute while it self-updates
+        try:
+            p = run(cmd, input=prompt, cwd=cwd, env=env, timeout=2400)
+            break
+        except FileNotFoundError:
+            if attempt == 5:
+                raise
+            time.sleep(60)
     try:
         return json.loads(p.stdout)
     except json.JSONDecodeError:
@@ -305,7 +313,7 @@ def main() -> int:
         for i in range(a.runs):
             for variant in variants:
                 rec = bench_one(sc, variant, repo, real_fs_bash)
-                if rec["fresh_tokens"] == 0:  # the agent never ran (usage limit, auth): not a result
+                if rec["fresh_tokens"] == 0 or "API Error:" in rec["output_excerpt"]:  # usage limit, auth, network: not a result
                     sys.exit(f"{rec['scenario']}: agent did not run, nothing recorded: {rec['output_excerpt'][:160]}")
                 with RAW.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(rec) + "\n")

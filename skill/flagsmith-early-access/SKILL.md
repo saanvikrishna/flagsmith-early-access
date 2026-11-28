@@ -24,7 +24,7 @@ on any failure, and writes the GitHub trail. Its output is a few compact lines: 
 
 1. **Intake.** Read the request in chat, or `gh issue view <n> --json title,body --jq '{title,body}'`.
    You need: `feature`, who (`org:<customer>` or `user:<identifier>`), `expires` (YYYY-MM-DD, required for grants), and the issue number if there is one.
-   For a non-default environment, prefix commands with `FLAGSMITH_ENVIRONMENT=<sdk-key>`.
+   The configured environment is the default; every PLAN names it. Only if the request names a different one, prefix commands with `FLAGSMITH_ENVIRONMENT=<client-side key>` (never a `ser.` server key).
 2. **Org trait (org grants only, once per repo):** `ea detect`.
    It prints `trait=<t>`, or `ambiguous` / `none`. In that case, ask ONE question (which trait names the customer?) and stop. Pass `--trait <t>` when it isn't `org_id`.
 3. **Preview (read-only).** Run the mode command without `--approved`:

@@ -195,6 +195,13 @@ class TestGrant(EaTestCase):
         self.assertIn("has its own identity override", r.stdout)
         self.assertGreater(len(self.writes()), n)  # revoke wrote; the refused grant preview did not
 
+    def test_server_side_key_as_environment_stops_clearly(self) -> None:  # live X3/S2 root cause
+        r = self.ea("grant", "new_dashboard", "org:acme", "--expires", "2099-01-15", "--approved",
+                    FLAGSMITH_ENVIRONMENT="ser.abc123")
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("server-side key", r.stdout)
+        self.assertEqual(len(self.writes()), 0)
+
     def test_second_grant_is_refused(self) -> None:
         self.ea("grant", "new_dashboard", "org:acme", "--expires", "2099-01-15", "--approved")
         n = len(self.writes())

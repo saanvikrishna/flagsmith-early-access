@@ -90,6 +90,7 @@ fi
 # --- shared state (one parallel batch of reads) --------------------------------------
 K="${FLAGSMITH_ENVIRONMENT:-}"
 load_state() {
+  case "$K" in ser.*) stop "FLAGSMITH_ENVIRONMENT holds a server-side key (ser.*); use the client-side environment key, or unset it to use the default environment; no changes made";; esac
   bg cfg config
   if [ -n "$FLAG" ]; then
     bg feat feature get "$FLAG"; bg flag flag get "$FLAG"
