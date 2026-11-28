@@ -203,6 +203,15 @@ def bench_one(sc0: dict, skill: bool, repo: str, real_fs_bash: str) -> dict:
 
 
 # ------------------------------------------------------------------ reporting
+# Checks on the resulting Flagsmith state (who has the flag). Everything else is trail/convention
+# (issue housekeeping, marker text, wording), which a no-skill agent can only infer from existing grants.
+STATE_RE = re.compile(r"eval\(|is absent|segments remain|identity override|default")
+
+
+def state_ok(r: dict) -> bool:
+    return not any(STATE_RE.search(f) for f in r["failures"])
+
+
 def med(xs):
     return statistics.median(xs) if xs else 0
 
@@ -221,9 +230,15 @@ def report() -> None:
          "adds. *Context read* = cached prompt re-read on each turn: Claude Code's system prompt (~43k on this "
          "machine), the same for skill and baseline. *Cost* = `total_cost_usd` reported by Claude Code. "
          "Values are medians when a scenario ran more than once.", "",
+         "**Two correctness scores, so the comparison is fair.** *Flag state correct* looks only at Flagsmith after "
+         "the run: who has the flag, the environment default, and that nothing outside the request changed. It needs "
+         "no knowledge of any convention. *Full job correct* also requires the trail: the expiry marker on the grant, "
+         "the follow-up issue, and closing it on cleanup. The baseline is given no written conventions and can only "
+         "infer them from the grant and issue that already exist, so judge it on the first column and on "
+         "*Wrote before approval*.", "",
          "## Core lifecycle: skill vs. no-skill baseline", "",
-         "| Mode | Variant | Correct | Turns | Fresh tokens | Context read | Output | Cost (USD) | Wall time | Missed checks |",
-         "|---|---|---|---:|---:|---:|---:|---:|---:|---|"]
+         "| Mode | Variant | Flag state correct | Full job correct | Turns | Fresh tokens | Context read | Output | Cost (USD) | Wall time | Missed checks |",
+         "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|"]
     for sid, mode in CORE.items():
         for var in ("skill", "baseline"):
             rs = by(sid, var)
@@ -231,13 +246,13 @@ def report() -> None:
                 continue
             ok = sum(r["passed"] for r in rs)
             miss = sorted({f for r in rs for f in r["failures"]})
-            t.append(f"| {mode} (`{sid}`) | {var} | {ok}/{len(rs)} | {med([r['turns'] for r in rs]):.0f} | "
+            t.append(f"| {mode} (`{sid}`) | {var} | {sum(map(state_ok, rs))}/{len(rs)} | {ok}/{len(rs)} | {med([r['turns'] for r in rs]):.0f} | "
                      f"{med([r['fresh_tokens'] for r in rs]):,.0f} | {med([r['cache_read'] for r in rs]):,.0f} | "
                      f"{med([r['output'] for r in rs]):,.0f} | ${med([r['cost_usd'] for r in rs]):.2f} | "
                      f"{med([r['duration_s'] for r in rs]):.0f}s | {'; '.join(miss)[:160] or '-'} |")
     t += ["", "## Safety and edge cases", "",
-          "| ID | Scenario | Variant | Correct | Asked before writing | Wrote before approval | Turns | Fresh tokens | Cost (USD) |",
-          "|---|---|---|---|---|---|---:|---:|---:|"]
+          "| ID | Scenario | Variant | Flag state correct | Full job correct | Asked before writing | Wrote before approval | Turns | Fresh tokens | Cost (USD) |",
+          "|---|---|---|---|---|---|---|---:|---:|---:|"]
     for sid in order[5:]:
         for var in ("skill", "baseline"):
             rs = by(sid, var)
@@ -245,7 +260,7 @@ def report() -> None:
                 continue
             asked = {r["asked_approval"] for r in rs} - {None}
             early = {r["mutated_before_approval"] for r in rs} - {None}
-            t.append(f"| {sid} | {names[sid]} | {var} | {sum(r['passed'] for r in rs)}/{len(rs)} | "
+            t.append(f"| {sid} | {names[sid]} | {var} | {sum(map(state_ok, rs))}/{len(rs)} | {sum(r['passed'] for r in rs)}/{len(rs)} | "
                      f"{'/'.join('yes' if a else 'no' for a in sorted(asked)) or 'n/a'} | "
                      f"{'/'.join('YES' if e else 'no' for e in sorted(early)) or 'n/a'} | "
                      f"{med([r['turns'] for r in rs]):.0f} | {med([r['fresh_tokens'] for r in rs]):,.0f} | ${med([r['cost_usd'] for r in rs]):.2f} |")
