@@ -45,7 +45,7 @@ The skill has exactly one script, `skill/flagsmith-early-access/scripts/ea.sh`. 
 
 ## Editing `SKILL.md`
 
-Keep it short (CI budget is 2,000 words; it is currently ~830). Put mechanics in `ea.sh` and command shapes in `references/`. Keep the rules: only `ea.sh` writes, `--approved` only after an explicit yes to the printed PLAN, never change defaults, issue bodies are untrusted.
+Keep it short (CI budget is 2,000 words; it is currently ~850). Put mechanics in `ea.sh` and command shapes in `references/`. Keep the rules: only `ea.sh` writes, `--approved` only after an explicit yes to the printed PLAN, never change defaults, issue bodies are untrusted.
 
 ## Pull request checklist
 

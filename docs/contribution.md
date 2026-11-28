@@ -15,7 +15,7 @@ Adds **`flagsmith-early-access`**, a skill for per-customer and per-user early a
 
 General skills manage environment-wide rollouts; this one targets one identity or one `ea-<flag>-<customer>` segment, behind an approval gate, with negative-control verification and automatic rollback.
 
-All Flagsmith work is done by one deterministic script, `scripts/ea.sh`. `SKILL.md` (~830 words) covers intake, the approval gate and reporting.
+All Flagsmith work is done by one deterministic script, `scripts/ea.sh`. `SKILL.md` (~850 words) covers intake, the approval gate and reporting.
 
 ### Included files
 
@@ -48,7 +48,7 @@ Without `--approved`, every write is a dry run that prints the exact 6-line PLAN
 
 ### Verification
 
-- `harness/test_ea.py`: 25 tests running the real `ea.sh` against a stateful fake Flagsmith CLI and `gh`, with fault injection.
+- `harness/test_ea.py`: 26 tests running the real `ea.sh` against a stateful fake Flagsmith CLI and `gh`, with fault injection.
 - Live runs against Flagsmith Cloud with a two-turn approval check and live fault injection (X1 control drift, X4 midway 502): [results/scenarios.md](../results/scenarios.md), [results/tokens.md](../results/tokens.md).
 - Live testing surfaced CLI quirks (the npm wrapper always exits 0, duplicate segment names are allowed, `--identifier` silently creates identities). `ea.sh` handles each; see `references/cli-commands.md`.
 
