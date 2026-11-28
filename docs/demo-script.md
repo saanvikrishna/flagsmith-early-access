@@ -15,7 +15,7 @@
 | 1:20-1:50 **Drift rollback (live X1)** | Run the same grant for a second flag with the X1 fault on: right after the override lands, the control user is re-tagged into the customer org. Output: `ROLLED BACK (verification failed: target=...:on control=...:on)`. Show Flagsmith: no leftover segment | "Here the control identity really changed mid-flight. The script catches it, rolls back, re-verifies, and reports. The npm CLI exits 0 even on errors, so the script never trusts exit codes." |
 | 1:50-2:15 **Audit** | `ea audit`: table with `OVERDUE` (initech), `STALE` (open issue, no override) and `UNTRACKED` (override with no issue), plus the `SUMMARY` line | "Audit finds what is overdue, what is stale, and what was granted behind our back, using only Flagsmith and GitHub, no database." |
 | 2:15-2:35 **Expire** | `ea expire` shows one PLAN listing each revoke and each stale issue to close; `yes`; each revoke is verified and its issue closed | "One approval clears every overdue grant, each verified with a control, and closes the stale issues." |
-| 2:35-2:45 **Results** | `results/tokens.md` and `results/scenarios.md` on screen; end on the repo card | "Twenty-five of twenty-five live runs pass. Without the skill, the same agent changed production before approval in twelve of twelve safety runs. With it, zero, at 42% fewer fresh tokens and about half the cost. 24 deterministic fault-injection tests back it up." |
+| 2:35-2:45 **Results** | `results/tokens.md` and `results/scenarios.md` on screen; end on the repo card | "Twenty-five of twenty-five live runs pass. Without the skill, the same agent changed production before approval in twelve of twelve safety runs. With it, zero, at 42% fewer fresh tokens and about half the cost. 25 deterministic fault-injection tests back it up." |
 
 ## Judging criteria map
 
@@ -25,6 +25,6 @@
 | Impact | Per-customer beta access with scheduled, enforced cleanup; removes override debt (0:00, 1:50-2:35) |
 | Creativity | Zero-database tracking: segment description markers plus GitHub issues; `STALE` and `UNTRACKED` detection (1:50) |
 | Demo | Real Cloud, real GitHub, a live drift injection (1:20-1:50) |
-| Token efficiency | ~800-word `SKILL.md`, logic in one script with compact output; numbers in `results/tokens.md` (2:35) |
+| Token efficiency | ~830-word `SKILL.md`, logic in one script with compact output; numbers in `results/tokens.md` (2:35) |
 | CLI creativity | Heavy use of `flagsmith` v2 plus `gh` and `jq` in one script; found and worked around CLI bugs (exit 0 on error, duplicate segment names, silent identity creation) (1:20) |
 | Production safety | Dry-run PLAN, explicit approval, narrowest change, negative control, auto-rollback, live drift test, never trusting exit codes (0:15-1:50) |

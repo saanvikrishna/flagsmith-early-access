@@ -6,7 +6,7 @@ Note for merging this skill into the official Flagsmith skills repository.
 
 Manages per-customer and per-user early access to a Flagsmith feature: `grant -> verify -> track expiry -> revoke | expire | graduate`, plus read-only `audit`. It targets one identity override or one segment `ea-<flag>-<customer>`; it never changes environment defaults.
 
-All Flagsmith and GitHub work is done by one deterministic script, `scripts/ea.sh`. `SKILL.md` (~740 words) handles intake, the approval gate and reporting.
+All Flagsmith and GitHub work is done by one deterministic script, `scripts/ea.sh`. `SKILL.md` (~830 words) handles intake, the approval gate and reporting.
 
 ## Dependencies
 
@@ -37,10 +37,10 @@ All Flagsmith and GitHub work is done by one deterministic script, `scripts/ea.s
 
 ## How it was tested
 
-- `harness/test_ea.py`: 24 tests running the real `ea.sh` against a stateful fake Flagsmith CLI and `gh`, with fault injection (midway CLI error, control drift, exit-code modes, read-only and no-label `gh`).
+- `harness/test_ea.py`: 25 tests running the real `ea.sh` against a stateful fake Flagsmith CLI and `gh`, with fault injection (midway CLI error, control drift, exit-code modes, read-only and no-label `gh`).
 - Live runs against Flagsmith Cloud via `harness/bench.py` (two-turn approval, "wrote before approval" check, live X1 control drift and X4 midway 502 faults), compared against a no-skill baseline. Results: `results/tokens.md`, `results/scenarios.md`.
 - `shellcheck` is clean on `scripts/ea.sh`.
 
 ## Token efficiency
 
-`SKILL.md` is ~740 words; the script prints a few compact lines per step so the agent never reads raw CLI JSON; reads run in parallel inside the script. See `results/tokens.md` for measured numbers.
+`SKILL.md` is ~830 words; the script prints a few compact lines per step so the agent never reads raw CLI JSON; reads run in parallel inside the script. See `results/tokens.md` for measured numbers.

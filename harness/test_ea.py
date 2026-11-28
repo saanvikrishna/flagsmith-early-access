@@ -318,6 +318,22 @@ class TestRevoke(EaTestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("FAILED", r.stdout)
 
+    def test_revoke_and_expire_follow_the_grants_own_trait(self) -> None:
+        st = copy.deepcopy(BASE)
+        for ident, traits in st["identities"].items():
+            traits["tenant_id"] = traits.pop("org_id")
+        st["segments"] = [s for s in st["segments"] if s["id"] != 11]
+        st["features"]["bulk_export"]["segment_overrides"] = []
+        self.write_state(st)
+        r = self.ea("grant", "new_dashboard", "org:acme", "--trait", "tenant_id", "--expires", "2099-01-15", "--approved")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.ea("revoke", "new_dashboard", "org:acme", "--approved")  # no --trait: read from the segment
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("ea-new_dashboard-acme", self.seg_names())
+        self.ea("grant", "new_dashboard", "org:acme", "--trait", "tenant_id", "--expires", "2099-01-15", "--approved")
+        r = self.ea("expire", "--approved", AUDIT_TODAY="2100-01-01")
+        self.assertNotIn("ea-new_dashboard-acme", self.seg_names(), r.stdout + r.stderr)
+
     def test_user_revoke(self) -> None:
         self.ea("grant", "ai_summaries", "user:user_42", "--expires", "2099-02-01", "--approved")
         r = self.ea("revoke", "ai_summaries", "user:user_42", "--approved")

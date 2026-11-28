@@ -83,7 +83,7 @@ Illustrative transcript: the output shapes come from `ea.sh` and are asserted by
 
 ## What it does
 
-The skill is [`skill/flagsmith-early-access/`](skill/flagsmith-early-access/): a ~800-word `SKILL.md`, one script `scripts/ea.sh`, and `references/cli-commands.md`.
+The skill is [`skill/flagsmith-early-access/`](skill/flagsmith-early-access/): a ~830-word `SKILL.md`, one script `scripts/ea.sh`, and `references/cli-commands.md`.
 The agent never calls write commands itself; it only runs `ea`.
 
 | Mode | What it does |
@@ -96,7 +96,7 @@ The agent never calls write commands itself; it only runs `ea`.
 | `expire` | Revokes every overdue grant and closes stale issues in a single approval. |
 | daily autopilot | [`assets/early-access-audit.yml`](skill/flagsmith-early-access/assets/early-access-audit.yml) runs the read-only audit every weekday via `Flagsmith/setup-cli` (keyless OIDC). If anything is overdue, stale or untracked, it opens one digest issue; revoking still waits for a human yes. |
 
-On every write: dry run and 6-line `PLAN`, then (after a human "yes") `--approved`, which snapshots state, makes the narrowest change, verifies the target **and an automatically chosen negative-control identity**, rolls back automatically on any failure, and writes the GitHub expiry trail.
+On every write: dry run and `PLAN`, then (after a human "yes") `--approved`, which snapshots state, makes the narrowest change, verifies the target **and an automatically chosen negative-control identity**, rolls back automatically on any failure, and writes the GitHub expiry trail.
 
 ---
 
@@ -107,7 +107,7 @@ On every write: dry run and 6-line `PLAN`, then (after a human "yes") `--approve
 | No write without approval | Write commands are dry runs that print the `PLAN` until re-run with `--approved`; `SKILL.md` says `--approved` only follows an explicit "yes" to that PLAN | `test_preview_is_read_only_and_prints_exact_plan`, `test_stops_before_any_write` |
 | Narrowest change | One identity override, or one segment named `ea-<flag>-<customer>`; environment defaults are never edited | `test_org_grant_applies_verifies_and_leaves_trail`, `test_user_grant` |
 | Neighbours stay untouched | Evaluates the target and a control identity from another customer after the write | `test_org_grant_applies_verifies_and_leaves_trail` |
-| Auto-rollback from snapshot | Any failed write or failed verification restores the snapshot and re-verifies | `test_midway_cli_fault_rolls_back` (X4), `test_control_drift_rolls_back` (X1), `test_failed_segment_delete_restores_without_duplicates` |
+| Auto-rollback | Any failed write or failed verification on grant or revoke undoes the script's own change and re-verifies. A state snapshot is saved first for manual recovery. `graduate` only runs when the default is ON, so a partial failure cannot remove access; it reports what is left | `test_midway_cli_fault_rolls_back` (X4), `test_control_drift_rolls_back` (X1), `test_failed_segment_delete_restores_without_duplicates` |
 | No duplicate or ghost grants | Refuses an existing grant, duplicate segment names, and user grants to unknown identifiers | `test_second_grant_is_refused`, `test_duplicate_segment_names_are_refused` |
 | Honest about the CLI | Never trusts exit codes; parses stdout JSON and stderr, and re-reads state after writes | `test_native_exit_codes_also_work` |
 | GitHub trouble is reported | A failed label or close is shown as a `TRAIL ... FAILED` line; the Flagsmith change stands | `test_unlabelable_repo_still_gets_trail`, `test_readonly_github_is_reported_not_hidden` |
@@ -128,7 +128,6 @@ Live testing against Flagsmith Cloud (`flagsmith v2.0.0`) turned up behaviour th
 | `segment create` allows duplicate names | Name-based commands then fail as ambiguous, so a retried grant breaks revoke | Refuses a grant if the segment exists; writes by segment id; stops on duplicates |
 | `flag update --identifier <unknown>` silently creates the identity | A typo grants the feature to a ghost user | Refuses user grants unless the identity exists |
 | `evaluate --trait k=v` overlays transient traits | Hides real drift | Verification uses persisted traits only |
-| Earlier jq field names and snapshot script were wrong | The old snapshot script crashed before every grant | Rewritten as one script and covered by integration tests |
 | Windows `jq.exe` emits CRLF | Stray `\r` breaks comparisons | Strips CR |
 
 Token use: every read uses `--json`; the script prints a few compact lines, and the agent relays them instead of re-deriving them. Read-only preview takes about 20 s against Flagsmith Cloud, with reads run in parallel.
@@ -173,7 +172,7 @@ Prerequisites: [Flagsmith CLI v2](https://docs.flagsmith.com/clients/cli), `jq`,
 ```bash
 cp -r skill/flagsmith-early-access ~/.claude/skills/flagsmith-early-access
 export FLAGSMITH_API_KEY=...          # Flagsmith organisation API key
-export FLAGSMITH_ENVIRONMENT=...      # environment SDK key (or pass -e)
+export FLAGSMITH_ENVIRONMENT=...      # environment SDK key
 export FLAGSMITH_PROJECT=...          # project id or name
 ```
 
@@ -193,13 +192,13 @@ The agent shows the PLAN and waits for your "yes" before anything is written.
 ## Run the tests
 
 ```bash
-python -m unittest harness/test_ea.py      # 22 integration tests of the real ea.sh
+python -m unittest harness/test_ea.py      # 25 integration tests of the real ea.sh
 make test                                  # the whole repo's suites
 python harness/bench.py --scenarios S1,S3 --runs 2 --baseline   # live benchmark (needs Flagsmith, gh, claude)
 python harness/bench.py --report           # rewrite results/tokens.md and scenarios.md
 ```
 
-`harness/test_ea.py` runs the real `ea.sh` against a stateful fake Flagsmith CLI and fake `gh`, with fault injection (midway 502, control drift, read-only GitHub, native exit codes). All 22 pass, and `ea.sh` is shellcheck-clean.
+`harness/test_ea.py` runs the real `ea.sh` against a stateful fake Flagsmith CLI and fake `gh`, with fault injection (midway 502, control drift, read-only GitHub, native exit codes). All 25 pass, and `ea.sh` is shellcheck-clean.
 The live benchmark needs the `FLAGSMITH_*` variables from `.env.example` and a `GH_REPO` you can close issues in.
 
 ---
@@ -218,9 +217,9 @@ The live benchmark needs the `FLAGSMITH_*` variables from `.env.example` and a `
 | Criterion | Where to look |
 |---|---|
 | Completes the whole job | Six modes cover grant, verify, expiry trail, revoke, expire, graduate and audit. [SKILL.md](skill/flagsmith-early-access/SKILL.md), [ea.sh](skill/flagsmith-early-access/scripts/ea.sh) |
-| Token efficiency | ~800-word `SKILL.md`, one script, compact output lines, `--json` reads in parallel. Numbers in [Live benchmark](#live-benchmark) |
+| Token efficiency | ~830-word `SKILL.md`, one script, compact output lines, `--json` reads in parallel. Numbers in [Live benchmark](#live-benchmark) |
 | Creative use of the Flagsmith CLI | Per-customer segments and identity overrides, a negative-control `evaluate`, `api` for identities and traits, and hardening for the CLI quirks above |
-| Safety around production | [Safety model](#safety-model): dry run by default, narrowest change, snapshot, rollback, 22 fault-injection tests, live X1 and X4 |
+| Safety around production | [Safety model](#safety-model): dry run by default, narrowest change, snapshot, rollback, 25 fault-injection tests, live X1 and X4 |
 | Use of Flagsmith | CLI v2 against Flagsmith Cloud, plus a self-hosted Docker option |
 | Impact | Replaces a manual, error-prone chore that every design-partner program has |
 | Demo video | See the demo link in the submission; [docs/demo-script.md](docs/demo-script.md) has the script |

@@ -88,7 +88,7 @@ Segment `--rules` payload:
 
 - Location: `skill/flagsmith-early-access/SKILL.md` with `references/` and `scripts/`.
 - Frontmatter: `name: flagsmith-early-access` and a trigger-oriented `description`.
-- Progressive disclosure: `SKILL.md` is ~800 words (CI budget 2,000); command shapes live in `references/cli-commands.md` and mechanics in `scripts/ea.sh`.
+- Progressive disclosure: `SKILL.md` is ~830 words (CI budget 2,000); command shapes live in `references/cli-commands.md` and mechanics in `scripts/ea.sh`.
 
 ## 6. Claude Code headless execution
 

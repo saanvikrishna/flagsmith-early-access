@@ -100,7 +100,7 @@ load_state() {
   wait
   CFG=$(rd cfg)
   [ -n "$K" ] || K=$(jq -r '.environment.value // empty' <<<"$CFG")
-  [ -n "$K" ] || stop "no Flagsmith environment configured (FLAGSMITH_ENVIRONMENT or -e) $(head -n1 "$W/cfg.err" 2>/dev/null)"
+  [ -n "$K" ] || stop "no Flagsmith environment configured (set FLAGSMITH_ENVIRONMENT) $(head -n1 "$W/cfg.err" 2>/dev/null)"
   ENVN=$(jq -r --arg k "$K" '.environment.name // $k' <<<"$CFG")
   SEGS=$(rd segs | jq -c '. // []')
 }
@@ -168,6 +168,10 @@ if [ "$CMD" = grant ] || [ "$CMD" = revoke ]; then
   preflight_common
   CONTROL_TRAIT=""
   if [ "$KIND" = org ]; then
+    if [ "$CMD" = revoke ]; then  # the grant's own segment rule says which trait it was made with
+      gt=$(jq -r --arg n "$SEG" '[.[] | select(.name==$n)][0].rules.rules[0].conditions[0].property // empty' <<<"$SEGS")
+      TRAIT="${gt:-$TRAIT}"
+    fi
     load_people traits
     if [ -n "$TARGET" ]; then
       v=$(col "$TARGET" 2); [ -n "$(col "$TARGET" 1)" ] || v=$(fsj api "$(traits_path "$(ident_ref "$TARGET")")" | trait_val)
