@@ -323,6 +323,7 @@ def main() -> int:
                 rec = bench_one(sc, variant, repo, real_fs_bash)
                 if rec["fresh_tokens"] == 0 or "API Error:" in rec["output_excerpt"]:  # usage limit, auth, network: not a result
                     sys.exit(f"{rec['scenario']}: agent did not run, nothing recorded: {rec['output_excerpt'][:160]}")
+                rec.pop("output_excerpt")  # free text stays local; the published rows are metrics and checks
                 with RAW.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(rec) + "\n")
                 print(f"{rec['scenario']} {rec['variant']} run{i + 1}: {'PASS' if rec['passed'] else 'FAIL'} "
