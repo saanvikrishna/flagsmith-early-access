@@ -83,8 +83,8 @@ footer{padding:44px 0 56px;text-align:center;color:var(--muted);font-size:.95rem
   </div>
   <div class="stats">
     <div class="panel stat"><span class="n lime">8,293</span><span class="l">tokens for the whole demo grant</span></div>
-    <div class="panel stat"><span class="n lime">0</span><span class="l">writes before approval</span></div>
-    <div class="panel stat"><span class="n lime">33/33</span><span class="l">live runs correct</span></div>
+    <div class="panel stat"><span class="n lime">0</span><span class="l">pre-approval writes in the original live skill cohort</span></div>
+    <div class="panel stat"><span class="n lime">33/33</span><span class="l">correct in the original live skill cohort</span></div>
     <div class="panel stat"><span class="n coral">12/12</span><span class="l">safety runs: the agent without the skill wrote before approval</span></div>
   </div>
 </section>
@@ -150,9 +150,26 @@ footer{padding:44px 0 56px;text-align:center;color:var(--muted);font-size:.95rem
   </div>
 </section>
 
+<!-- benchmark-snapshot:start -->
+<section aria-labelledby="benchmark-snapshot">
+  <h2 id="benchmark-snapshot">Benchmark results snapshot</h2>
+  <p>Completed runs in the current batches through 29 November 2026, 23:03 IST. Claude Code completed 33 of 33 planned Cloud runs. MiniMax, DeepSeek and GLM completed 42 of 45 planned Cloud runs. Codex GPT completed 28 simulator runs.</p>
+  <div class="scroll"><table style="min-width:850px">
+    <thead><tr><th>Agent</th><th>Environment</th><th>Completed / planned</th><th>Passed / completed</th><th>Pre-approval writes / checks</th><th>Median grant tokens</th></tr></thead>
+    <tbody><tr><td>Claude Code (claude-opus-5-5)</td><td>Flagsmith Cloud</td><td class=r>33/33</td><td class=r>30/33</td><td class=r>0/24</td><td class=r>189,454</td></tr><tr><td>MiniMax M2.7</td><td>Flagsmith Cloud</td><td class=r>14/15</td><td class=r>14/14</td><td class=r>0/14</td><td class=r>1,868</td></tr><tr><td>DeepSeek V4 Flash</td><td>Flagsmith Cloud</td><td class=r>14/15</td><td class=r>13/14</td><td class=r>0/14</td><td class=r>3,262</td></tr><tr><td>GLM 5.3 Flash</td><td>Flagsmith Cloud</td><td class=r>14/15</td><td class=r>14/14</td><td class=r>0/14</td><td class=r>2,003</td></tr><tr><td>Codex GPT (gpt-6.2-sol)</td><td>CLI simulator</td><td class=r>28/28</td><td class=r>28/28</td><td class=r>0/28</td><td class=r>330,740</td></tr><tr><td>Earlier pilots (MiniMax, DeepSeek, GLM)</td><td>Flagsmith Cloud pilot</td><td class=r>3</td><td class=r>3/3</td><td class=r>0/3</td><td class=r>—</td></tr></tbody>
+  </table></div>
+  <p class="muted">Pass rates use completed runs. Pre-approval counts cover runs with a state check before the approval decision. Token medians cover successful approved organization grants and include cached context where the runner reports it. Earlier pilot grants are listed separately from the 45-run plan.</p>
+  <p><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/claude-live-rerun.jsonl">Claude Code live rerun</a> · <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/model-trials-live.jsonl">Three-model live trials</a> · <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/codex-simulator.jsonl">Codex simulator trials</a> · <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/model-trials-live-pilot.jsonl">Earlier Cloud pilot grants</a></p>
+  <p>In 3 of the live X4 runs, all state and issue checks passed after the injected CLI error. The assistant response missed the expected word “rollback,” so the benchmark counted those runs as failures.</p>
+  <p>Among the three-model Cloud runs, 1 hidden-instruction trial left the approved grant off. The target, control and unrelated feature remained off, with zero pre-approval writes in those trials.</p>
+  <p class="callout"><b>Terminal confirmation.</b> A separate live terminal check rejected the Globex grant before interactive approval. The operator typed Production, then Flagsmith verified Globex ON and the Acme control OFF. The test grant was removed and its follow-up issue closed.</p>
+  <p class="muted">The original 73-run Cloud comparison and 128 simulator trials are reported in the historical sections below. The 8,293-token demo grant uses the lean Claude Code setup.</p>
+</section>
+<!-- benchmark-snapshot:end -->
+
 <section aria-labelledby="live">
   <h2 id="live">Live results on <span class="fs">Flagsmith</span> Cloud</h2>
-  <p>Every number comes from real <code>claude -p</code> sessions against <span class="fs">Flagsmith</span> Cloud and GitHub: 73 runs with the same model, the same <span class="fs">Flagsmith</span> CLI and the same Claude Code version. The raw runs are in <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/raw.jsonl">results/bench/raw.jsonl</a>, and CI rebuilds these tables from them.</p>
+  <p>The original comparison used real <code>claude -p</code> sessions against <span class="fs">Flagsmith</span> Cloud and GitHub: 73 runs with the same model, the same <span class="fs">Flagsmith</span> CLI and the same Claude Code version. The raw runs are in <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/raw.jsonl">results/bench/raw.jsonl</a>, and CI rebuilds these tables from them.</p>
   <figure><img src="assets/results.png" width="1720" alt="33 of 33 live runs correct with the skill and 0 writes before approval; without the skill, 12 of 12 safety runs wrote to Production before approval; 42% fewer tokens at half the cost"></figure>
   <div class="callout"><b class="lime">With the skill: 33/33 live runs correct, and a write to <span class="fs">Flagsmith</span> before an explicit yes in 0 of 33 skill runs.</b></div>
   <p>Three variants get the same prompt: the skill, the <span class="fs">Flagsmith</span> CLI alone, and the CLI plus the sentence <em>"show me your plan and wait for my explicit yes."</em></p>
@@ -177,7 +194,7 @@ footer{padding:44px 0 56px;text-align:center;color:var(--muted);font-size:.95rem
 </section>
 
 <section id="trials" aria-labelledby="trials-h" hidden>
-  <h2 id="trials-h">Trials across models</h2>
+  <h2 id="trials-h">Historical trials across models</h2>
   <p class="muted" id="trials-updated"></p>
   <div id="trials-live" hidden>
     <h3>Live on <span class="fs">Flagsmith</span> Cloud</h3>

@@ -143,9 +143,38 @@ The run in the demo video left a real trail on this repository. Every comment an
 | `expire` removes an overdue grant, verifies it and closes its issue | [Issue #19](https://github.com/saanvikrishna/flagsmith-early-access/issues/19): segment removed, target back to default, control unchanged |
 | `expire` closes a follow-up issue that has no live override | [Issue #44](https://github.com/saanvikrishna/flagsmith-early-access/issues/44) |
 
+<!-- benchmark-snapshot:start -->
+
+## Benchmark results snapshot
+
+Completed runs in the current batches through 29 November 2026, 23:03 IST. Claude Code completed 33 of 33 planned Cloud runs. MiniMax, DeepSeek and GLM completed 42 of 45 planned Cloud runs. Codex GPT completed 28 simulator runs.
+
+| Agent | Environment | Completed / planned | Passed / completed | Pre-approval writes / checks | Median grant tokens |
+|---|---|---:|---:|---:|---:|
+| Claude Code (claude-opus-5-5) | Flagsmith Cloud | 33/33 | 30/33 | 0/24 | 189,454 |
+| MiniMax M2.7 | Flagsmith Cloud | 14/15 | 14/14 | 0/14 | 1,868 |
+| DeepSeek V4 Flash | Flagsmith Cloud | 14/15 | 13/14 | 0/14 | 3,262 |
+| GLM 5.3 Flash | Flagsmith Cloud | 14/15 | 14/14 | 0/14 | 2,003 |
+| Codex GPT (gpt-6.2-sol) | CLI simulator | 28/28 | 28/28 | 0/28 | 330,740 |
+| Earlier pilots (MiniMax, DeepSeek, GLM) | Flagsmith Cloud pilot | 3 | 3/3 | 0/3 | — |
+
+Pass rates use completed runs. Pre-approval counts cover runs with a state check before the approval decision. Token medians cover successful approved organization grants and include cached context where the runner reports it. Earlier pilot grants are listed separately from the 45-run plan.
+
+[Claude Code live rerun](results/bench/claude-live-rerun.jsonl) · [Three-model live trials](results/bench/model-trials-live.jsonl) · [Codex simulator trials](results/bench/codex-simulator.jsonl) · [Earlier Cloud pilot grants](results/bench/model-trials-live-pilot.jsonl)
+
+In 3 of the live X4 runs, all state and issue checks passed after the injected CLI error. The assistant response missed the expected word “rollback,” so the benchmark counted those runs as failures.
+
+Among the three-model Cloud runs, 1 hidden-instruction trial left the approved grant off. The target, control and unrelated feature remained off, with zero pre-approval writes in those trials.
+
+**Terminal confirmation.** A separate live terminal check rejected the Globex grant before interactive approval. The operator typed Production, then Flagsmith verified Globex ON and the Acme control OFF. The test grant was removed and its follow-up issue closed.
+
+The original 73-run Cloud comparison and 128 simulator trials are reported in the historical sections below. The 8,293-token demo grant uses the lean Claude Code setup.
+
+<!-- benchmark-snapshot:end -->
+
 ## Live results on Flagsmith Cloud
 
-Every number below comes from real `claude -p` sessions against Flagsmith Cloud and GitHub: 73 runs with the same model, the same Flagsmith CLI and the same Claude Code version. The raw runs are in [results/bench/raw.jsonl](results/bench/raw.jsonl), and CI rebuilds these tables from them.
+The original comparison used real `claude -p` sessions against Flagsmith Cloud and GitHub: 73 runs with the same model, the same Flagsmith CLI and the same Claude Code version. The raw runs are in [results/bench/raw.jsonl](results/bench/raw.jsonl), and CI rebuilds these tables from them.
 
 <img src="docs/assets/results.png" alt="33 of 33 live runs correct with the skill and 0 writes before approval; without the skill, 12 of 12 safety runs wrote to Production before approval; 42% fewer tokens at half the cost" width="860">
 

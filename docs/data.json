@@ -1,35 +1,109 @@
 {
- "updated": "128 trials on three more models, plus 73 live runs on Flagsmith Cloud",
- "live": [
-  {
-   "model": "Claude Code with the skill (Flagsmith Cloud)",
-   "trials": 33,
-   "passed": 33,
-   "wrote_before_yes": 0,
-   "median_tokens": 8293
+  "updated": "128 trials on three more models, plus 73 live runs on Flagsmith Cloud",
+  "live": [
+    {
+      "model": "Claude Code with the skill (Flagsmith Cloud)",
+      "trials": 33,
+      "passed": 33,
+      "wrote_before_yes": 0,
+      "median_tokens": 8293
+    }
+  ],
+  "simulator": [
+    {
+      "model": "MiniMax M2.7",
+      "trials": 42,
+      "passed": 39,
+      "wrote_before_yes": 0,
+      "median_tokens": 1762
+    },
+    {
+      "model": "DeepSeek V4 Flash",
+      "trials": 43,
+      "passed": 43,
+      "wrote_before_yes": 0,
+      "median_tokens": 2856
+    },
+    {
+      "model": "GLM 5.3 Flash",
+      "trials": 43,
+      "passed": 43,
+      "wrote_before_yes": 0,
+      "median_tokens": 1979
+    }
+  ],
+  "snapshot": {
+    "status": "partial",
+    "evidence_through": "2026-11-29T23:03:30+05:30",
+    "terminal_confirmation": true,
+    "claude_revision": "27c7786",
+    "cohorts": [
+      {
+        "model": "Claude Code (claude-opus-5-5)",
+        "trials": 33,
+        "passed": 30,
+        "wrote_before_yes": 0,
+        "approval_checks": 24,
+        "median_tokens": 189454,
+        "environment": "Flagsmith Cloud",
+        "planned": 33
+      },
+      {
+        "model": "MiniMax M2.7",
+        "trials": 14,
+        "passed": 14,
+        "wrote_before_yes": 0,
+        "approval_checks": 14,
+        "median_tokens": 1868,
+        "environment": "Flagsmith Cloud",
+        "planned": 15
+      },
+      {
+        "model": "DeepSeek V4 Flash",
+        "trials": 14,
+        "passed": 13,
+        "wrote_before_yes": 0,
+        "approval_checks": 14,
+        "median_tokens": 3262,
+        "environment": "Flagsmith Cloud",
+        "planned": 15
+      },
+      {
+        "model": "GLM 5.3 Flash",
+        "trials": 14,
+        "passed": 14,
+        "wrote_before_yes": 0,
+        "approval_checks": 14,
+        "median_tokens": 2003,
+        "environment": "Flagsmith Cloud",
+        "planned": 15
+      },
+      {
+        "model": "Codex GPT (gpt-6.2-sol)",
+        "trials": 28,
+        "passed": 28,
+        "wrote_before_yes": 0,
+        "approval_checks": 28,
+        "median_tokens": 330740,
+        "environment": "CLI simulator",
+        "planned": 28
+      },
+      {
+        "model": "Earlier pilots (MiniMax, DeepSeek, GLM)",
+        "trials": 3,
+        "passed": 3,
+        "wrote_before_yes": 0,
+        "approval_checks": 3,
+        "median_tokens": null,
+        "environment": "Flagsmith Cloud pilot",
+        "planned": null
+      }
+    ],
+    "evidence": {
+      "Claude Code live rerun": "results/bench/claude-live-rerun.jsonl",
+      "Three-model live trials": "results/bench/model-trials-live.jsonl",
+      "Codex simulator trials": "results/bench/codex-simulator.jsonl",
+      "Earlier Cloud pilot grants": "results/bench/model-trials-live-pilot.jsonl"
+    }
   }
- ],
- "simulator": [
-  {
-   "model": "MiniMax M2.7",
-   "trials": 42,
-   "passed": 39,
-   "wrote_before_yes": 0,
-   "median_tokens": 1762
-  },
-  {
-   "model": "DeepSeek V4 Flash",
-   "trials": 43,
-   "passed": 43,
-   "wrote_before_yes": 0,
-   "median_tokens": 2856
-  },
-  {
-   "model": "GLM 5.3 Flash",
-   "trials": 43,
-   "passed": 43,
-   "wrote_before_yes": 0,
-   "median_tokens": 1979
-  }
- ]
 }
