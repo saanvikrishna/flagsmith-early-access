@@ -93,6 +93,18 @@ And the audit, straight from Flagsmith and GitHub:
 SUMMARY env=Production grants=3 overdue=1 stale_issues=1 untracked=1
 ```
 
+## Token count of the demo
+
+The grant in the demo video (request, plan, approval, write, Flagsmith evaluation, GitHub trail) is one Claude Code session of two user turns:
+
+| | Tokens |
+|---|---:|
+| **Fresh tokens** (input 14 + cache write 23,881 + output 1,389) | **25,284** |
+| Cached context re-read (Claude Code's own system prompt, each turn) | 294,131 |
+| Total | 319,415 |
+
+Counted from the session's own usage records. It matches the benchmark: the same flow (S1) has a median of 24,691 fresh tokens with the skill and 54,455 without it.
+
 ## Live on GitHub
 
 The run in the demo video left a real trail on this repository. Every comment and issue below was written by the skill:
