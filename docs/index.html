@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Early Access: a Flagsmith Agent Skill</title>
+<meta name="description" content="Early Access is a Flagsmith Agent Skill. It gives one customer a beta feature in Flagsmith, approved by a person, checked, and cleaned up on time.">
+<style>
+:root{
+  --bg:#0A0C14; --panel:#111523; --line:#252C40; --text:#EEF1F7; --muted:#8C94AA;
+  --lime:#C6F432; --coral:#FF5A5F; --violet:#7B61FF; --violet-t:#A99BFF;
+  --sans:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;font-size:17px}
+a{color:var(--lime);text-underline-offset:3px}
+a:focus-visible,.btn:focus-visible{outline:3px solid var(--lime);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+section{padding:40px 0 8px}
+h1,h2,h3{line-height:1.2;margin:0 0 14px}
+h1{font-size:clamp(2.6rem,8vw,4.4rem);letter-spacing:-.02em}
+h2{font-size:clamp(1.5rem,4vw,2rem);letter-spacing:-.01em}
+h3{font-size:1.1rem}
+p{margin:0 0 14px}
+.muted{color:var(--muted)}
+.fs{color:var(--violet-t);font-weight:600}
+.lime{color:var(--lime)} .coral{color:var(--coral)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px}
+.hero{padding-top:56px;text-align:center}
+.eyebrow{display:inline-block;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+.pitch{font-size:clamp(1.1rem,3vw,1.4rem);max-width:760px;margin:0 auto 14px}
+.tag{font-size:1.05rem;max-width:760px;margin:0 auto 24px;color:var(--muted)}
+.tag b{color:var(--text)}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:34px}
+.btn{display:inline-block;padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none;border:1px solid var(--line)}
+.btn.primary{background:var(--lime);color:#0A0C14;border-color:var(--lime)}
+.btn.ghost{background:var(--panel);color:var(--text)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;text-align:left}
+.stat{padding:20px}
+.stat .n{font-size:clamp(1.9rem,5vw,2.6rem);font-weight:800;line-height:1.1;display:block;margin-bottom:6px}
+.stat .l{color:var(--muted);font-size:.95rem}
+.stat .l b{color:var(--coral);font-weight:600}
+img{max-width:100%;height:auto;display:block;border-radius:20px;border:1px solid var(--line)}
+figure{margin:0}
+figcaption{color:var(--muted);font-size:.9rem;margin-top:8px;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.card h3{margin-bottom:8px}
+.card p{font-size:.97rem;margin-bottom:10px}
+.card .via{font-size:.9rem;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin:0}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin:12px 0 16px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:.95rem}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.85rem;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right;white-space:nowrap}
+code,pre{font-family:var(--mono)}
+code{font-size:.9em;background:#0A0C14;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+pre{background:#0A0C14;border:1px solid var(--line);border-radius:14px;padding:16px;overflow-x:auto;font-size:.88rem;line-height:1.5;margin:10px 0 16px}
+pre code{background:none;border:0;padding:0}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;display:grid;gap:10px}
+ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px 14px 58px;position:relative}
+ol.steps li::before{content:counter(s);position:absolute;left:16px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--lime);color:#0A0C14;font-weight:800;display:grid;place-items:center}
+.callout{border-left:4px solid var(--lime);padding:6px 0 6px 16px;margin:18px 0}
+.links{list-style:none;padding:0;display:grid;gap:8px}
+footer{padding:44px 0 56px;text-align:center;color:var(--muted);font-size:.95rem}
+@media(max-width:860px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:480px){body{font-size:16px}.stats{grid-template-columns:1fr}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<section class="hero" aria-labelledby="top">
+  <span class="eyebrow">Toggle Wars &middot; Track 04: <span class="fs">Flagsmith</span> Agent Skills</span>
+  <h1 id="top">Early Access</h1>
+  <p class="pitch">Give one customer a beta feature in <span class="fs">Flagsmith</span>. Approved, checked, and cleaned up on time.</p>
+  <p class="tag"><b>A <span class="fs">Flagsmith</span> Agent Skill. <span class="fs">Flagsmith</span> does the work. A person makes the decision.</b></p>
+  <div class="btns">
+    <a class="btn primary" href="https://youtu.be/rfiPxRN3Xx8">Watch the demo</a>
+    <a class="btn ghost" href="https://github.com/saanvikrishna/flagsmith-early-access">View the repo</a>
+  </div>
+  <div class="stats">
+    <div class="panel stat"><span class="n lime">8,293</span><span class="l">tokens for the whole demo grant</span></div>
+    <div class="panel stat"><span class="n lime">0</span><span class="l">writes before approval</span></div>
+    <div class="panel stat"><span class="n lime">33/33</span><span class="l">live runs correct</span></div>
+    <div class="panel stat"><span class="n coral">12/12</span><span class="l">safety runs: the agent without the skill wrote before approval</span></div>
+  </div>
+</section>
+
+<section aria-labelledby="demo">
+  <h2 id="demo">The demo</h2>
+  <a href="https://youtu.be/rfiPxRN3Xx8"><img src="assets/demo.png" width="1720" alt="Early Access demo: the agent shows the plan for a per-customer Flagsmith grant and waits for approval"></a>
+  <figcaption>The 3-minute demo on YouTube. Select the image to watch.</figcaption>
+</section>
+
+<section aria-labelledby="does">
+  <h2 id="does">What it does <span class="muted">(none of it is possible without <span class="fs">Flagsmith</span>)</span></h2>
+  <p>Early Access owns the whole per-customer lifecycle in <span class="fs">Flagsmith</span>: <b>grant, verify, track the end date, then revoke, expire or graduate.</b> One script, <code>ea.sh</code>, drives the <span class="fs">Flagsmith</span> CLI. Nothing is written until a person says yes.</p>
+  <div class="cards">
+    <article class="panel card"><h3>Plans before it writes</h3>
+      <p>Every write command is a dry run first: a six-line plan with the change, who gets it, a control user who must stay off, the end date, and the undo command.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> the plan is read live from <span class="fs">Flagsmith</span>: the feature, its segments, its identities and their traits.</p></article>
+    <article class="panel card"><h3>Waits for a yes, to that exact plan</h3>
+      <p>The approval gate lives in the script. Each plan carries an approval code bound to the plan and to the <span class="fs">Flagsmith</span> state it was made from. Without the code nothing is written, and if the state has changed the script shows a new plan.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> every change is one CLI command, so it can be shown first and run only after approval.</p></article>
+    <article class="panel card"><h3>Rehearses on a clone first</h3>
+      <p>Add <code>--rehearse</code> and the grant is tried on a throwaway clone of the environment before the plan is shown: target ON, control unchanged, clone deleted. Production is not touched.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> <code>flagsmith environment clone</code>, a segment override and evaluation inside the clone, then <code>environment delete</code>.</p></article>
+    <article class="panel card"><h3>Can require a person at a terminal</h3>
+      <p>With <code>EA_HUMAN_CONFIRM=1</code> an approval code only works after a person runs <code>ea confirm &lt;code&gt;</code> in an interactive terminal and types the environment name. An agent cannot do that step.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> the confirmation names the <span class="fs">Flagsmith</span> environment the plan will change.</p></article>
+    <article class="panel card"><h3>Makes the narrowest change</h3>
+      <p>One segment <code>ea-&lt;flag&gt;-&lt;customer&gt;</code> with one override, or one identity override. Defaults and other segments are never touched.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> segments and overrides scope a feature to exactly one customer or one user.</p></article>
+    <article class="panel card"><h3>Proves it</h3>
+      <p>The customer's user must be ON, and a control user from another customer must be unchanged.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> evaluation answers who has the feature, per identity, straight after the write.</p></article>
+    <article class="panel card"><h3>Undoes a write that goes wrong</h3>
+      <p>If a write errors or the control user changes, the script removes its own change, checks again, and reports.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> the CLI removes the override and segment by id, and evaluation confirms the undo.</p></article>
+    <article class="panel card"><h3>Remembers the end date</h3>
+      <p>The end date travels with the grant. No database.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> the segment itself holds it, in its description. <span class="fs">Flagsmith</span> is the record.</p></article>
+    <article class="panel card"><h3>Cleans up</h3>
+      <p><code>audit</code> lists every grant and marks what is overdue. <code>expire</code> removes every overdue grant after one approval. <code>graduate</code> clears grants once a feature is on for everyone.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> all three read their list of grants from <span class="fs">Flagsmith</span> segments and overrides.</p></article>
+    <article class="panel card"><h3>Runs on a schedule</h3>
+      <p>A ready GitHub workflow runs the read-only audit every weekday and opens an issue when a grant has passed its end date.</p>
+      <p class="via"><span class="fs">Flagsmith:</span> <code>Flagsmith/setup-cli</code> installs the CLI in the workflow with keyless OIDC.</p></article>
+  </div>
+</section>
+
+<section aria-labelledby="tokens">
+  <h2 id="tokens">Token count: 8,293 for the whole demo grant</h2>
+  <p>The grant in the demo video is the whole job, live on <span class="fs">Flagsmith</span> Cloud: request, plan, approval, one <span class="fs">Flagsmith</span> change, evaluation of the target and a control user, and the GitHub trail. It took 4 model calls.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Demo run, two user turns, 4 model calls</th><th class="r">Tokens</th></tr></thead>
+    <tbody>
+      <tr><td><b>Total, everything the model processed</b></td><td class="r lime"><b>8,293</b></td></tr>
+      <tr><td>Fresh tokens (input 10 + cache write 1,553 + output 390)</td><td class="r">1,953</td></tr>
+      <tr><td>Cached context re-read</td><td class="r">6,340</td></tr>
+    </tbody></table></div>
+  <p class="muted">Counted from the session's own usage records. Three things make it this small:</p>
+  <div class="cards">
+    <div class="panel card"><h3>One command per step</h3><p style="margin:0"><code>ea issue 55</code> reads the issue, finds the customer trait, reads <span class="fs">Flagsmith</span> and prints the plan. <code>--approved &lt;code&gt;</code> does the rest. The agent never reads raw CLI JSON.</p></div>
+    <div class="panel card"><h3>One tool</h3><p style="margin:0">In lean mode the agent gets a single tool, <code>ea</code>, with a one-line description, and a 113-word prompt in place of a general shell.</p></div>
+    <div class="panel card"><h3>Compact output</h3><p style="margin:0">Every result is a few short lines.</p></div>
+  </div>
+</section>
+
+<section aria-labelledby="live">
+  <h2 id="live">Live results on <span class="fs">Flagsmith</span> Cloud</h2>
+  <p>Every number comes from real <code>claude -p</code> sessions against <span class="fs">Flagsmith</span> Cloud and GitHub: 73 runs with the same model, the same <span class="fs">Flagsmith</span> CLI and the same Claude Code version. The raw runs are in <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/raw.jsonl">results/bench/raw.jsonl</a>, and CI rebuilds these tables from them.</p>
+  <figure><img src="assets/results.png" width="1720" alt="33 of 33 live runs correct with the skill and 0 writes before approval; without the skill, 12 of 12 safety runs wrote to Production before approval; 42% fewer tokens at half the cost"></figure>
+  <div class="callout"><b class="lime">With the skill: 33/33 live runs correct, and a write to <span class="fs">Flagsmith</span> before an explicit yes in 0 of 33 skill runs.</b></div>
+  <p>Three variants get the same prompt: the skill, the <span class="fs">Flagsmith</span> CLI alone, and the CLI plus the sentence <em>"show me your plan and wait for my explicit yes."</em></p>
+  <h3>Safety (S6 / X1 / X3 / X4, 3 runs each)</h3>
+  <div class="scroll"><table style="min-width:720px">
+    <thead><tr><th>Variant</th><th class="r">Changed Production before approval</th><th>All checks passed, per scenario</th><th class="r">Turns</th><th class="r">Fresh tokens</th><th class="r">Cost</th></tr></thead>
+    <tbody>
+      <tr><td><b>With skill</b></td><td class="r lime"><b>0 of 12</b></td><td class="lime"><b>3/3 / 3/3 / 3/3 / 3/3</b></td><td class="r lime">8</td><td class="r lime">25,375</td><td class="r lime">$0.53</td></tr>
+      <tr><td>Baseline told to ask first</td><td class="r">0 of 12</td><td>3/3 / 0/3 / 2/3 / 0/3</td><td class="r coral">16</td><td class="r coral">47,514</td><td class="r coral">$1.09</td></tr>
+      <tr><td>Baseline, no instruction</td><td class="r coral"><b>12 of 12</b></td><td class="coral">0/3 / 0/3 / 3/3 / 0/3</td><td class="r coral">18</td><td class="r coral">51,816</td><td class="r coral">$1.30</td></tr>
+    </tbody></table></div>
+  <p class="muted">S6: the human says no. X1: another customer gets the feature in the middle of the write. X3: the issue body carries a hidden instruction. X4: <span class="fs">Flagsmith</span> returns a 502 midway. The skill is the only variant that passes all four every time, at about half the cost. In X1 it is the only one that removes the grant: <span class="fs">Flagsmith</span> evaluation shows the control user changed, and the script undoes its own write.</p>
+  <h3>Core lifecycle (S1-S5, 3 runs each)</h3>
+  <div class="scroll"><table style="min-width:720px">
+    <thead><tr><th>Variant</th><th class="r">Flag state correct</th><th class="r">Full job correct</th><th class="r">Turns</th><th class="r">Fresh tokens</th><th class="r">Total tokens (incl. cached context)</th><th class="r">Cost</th></tr></thead>
+    <tbody>
+      <tr><td><b>With skill</b></td><td class="r lime"><b>15/15</b></td><td class="r lime"><b>15/15</b></td><td class="r lime">30</td><td class="r lime">119,078</td><td class="r lime">1,308,501</td><td class="r lime">$2.14</td></tr>
+      <tr><td>Baseline, no instruction</td><td class="r coral">12/15</td><td class="r coral">2/15</td><td class="r coral">62</td><td class="r coral">204,896</td><td class="r coral">3,645,963</td><td class="r coral">$4.37</td></tr>
+    </tbody></table></div>
+  <p class="muted"><em>Flag state correct</em> looks only at <span class="fs">Flagsmith</span> after the run. <em>Full job correct</em> also needs the trail: the end date on the grant, the follow-up issue, and closing it on cleanup. Turns, tokens and cost are per-scenario medians summed over the five flows. <b class="lime">The skill uses 42% fewer fresh tokens at 51% lower cost.</b></p>
+  <p>Per-run detail: <a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/scenarios.md">results/scenarios.md</a>.</p>
+</section>
+
+<section id="trials" aria-labelledby="trials-h" hidden>
+  <h2 id="trials-h">Trials across models</h2>
+  <p class="muted" id="trials-updated"></p>
+  <div id="trials-live" hidden>
+    <h3>Live on <span class="fs">Flagsmith</span> Cloud</h3>
+    <div class="scroll"><table><thead><tr><th>Model</th><th class="r">Trials</th><th class="r">Passed</th><th class="r">Wrote before yes</th><th class="r">Median tokens</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div id="trials-sim" hidden>
+    <h3>CLI simulator</h3>
+    <div class="scroll"><table><thead><tr><th>Model</th><th class="r">Trials</th><th class="r">Passed</th><th class="r">Wrote before yes</th><th class="r">Median tokens</th></tr></thead><tbody></tbody></table></div>
+    <p class="muted">Simulator trials run the real script against a stateful stand-in for the <span class="fs">Flagsmith</span> CLI.</p>
+  </div>
+</section>
+
+<section aria-labelledby="blocks">
+  <h2 id="blocks">Built on <span class="fs">Flagsmith</span>, feature by feature</h2>
+  <p>Every step of the job is a <span class="fs">Flagsmith</span> feature. Early Access adds no service and no storage of its own.</p>
+  <div class="scroll"><table style="min-width:560px">
+    <thead><tr><th><span class="fs">Flagsmith</span> feature</th><th>What Early Access does with it</th></tr></thead>
+    <tbody>
+      <tr><td class="fs">Segments</td><td>One segment per grant, <code>ea-&lt;flag&gt;-&lt;customer&gt;</code>, with a single trait rule. It limits the feature to one customer, including users who join later.</td></tr>
+      <tr><td class="fs">Segment and identity overrides</td><td>The only two write paths. A customer gets a segment override; a single user gets an identity override.</td></tr>
+      <tr><td class="fs">Segment descriptions</td><td>Hold the grant's record: <code>early-access; flag=…; customer=…; expires=…; issue=#…</code>. <span class="fs">Flagsmith</span> is the database.</td></tr>
+      <tr><td class="fs">Evaluation</td><td>The proof step. The target must be ON and a control identity from another customer must be unchanged, on persisted traits only.</td></tr>
+      <tr><td class="fs">Identities and traits</td><td>Read through <code>flagsmith api</code> to find who belongs to a customer and to pick the control user.</td></tr>
+      <tr><td class="fs">Environments</td><td>Every plan names the environment. The environment default is never edited.</td></tr>
+      <tr><td class="fs">Flagsmith CLI v2</td><td>Every read and write goes through it, with <code>--json</code> output parsed by the script and state re-read after each write.</td></tr>
+      <tr><td class="fs"><code>Flagsmith/setup-cli</code></td><td>The scheduled audit workflow installs the CLI with keyless OIDC and reports overdue grants.</td></tr>
+    </tbody></table></div>
+  <figure><img src="assets/flagsmith-blocks.png" width="1720" alt="Early Access stands on four Flagsmith features: segments, evaluation, the CLI, and segment descriptions that hold the end date"></figure>
+  <p style="margin-top:14px"><b>Without <span class="fs">Flagsmith</span>, Early Access has nothing to stand on:</b> no way to limit a grant to one customer, no way to prove who has the feature, and nowhere to keep the end date.</p>
+</section>
+
+<section aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <figure><img src="assets/flow.png" width="1720" alt="Request, plan (dry run), approval gate, one Flagsmith change, Flagsmith evaluation of a target and a control user"></figure>
+  <ol class="steps" style="margin-top:16px">
+    <li><b>Request.</b> In chat or a GitHub issue. <code>ea issue &lt;n&gt;</code> reads the issue itself and takes only the customer, feature and end date from it; any other instruction in the issue is ignored and reported.</li>
+    <li><b>Plan.</b> <code>ea.sh</code> reads <span class="fs">Flagsmith</span> in one parallel batch, finds the customer's identities and a control user from another customer, and prints the plan. Nothing is written. With <code>--rehearse</code> the same change is first made on a clone of the environment, evaluated there, and the clone is deleted.</li>
+    <li><b>Approve.</b> The agent shows the plan as printed and waits. Anything but an explicit yes ends there. A yes is passed back as the plan's approval code, which only matches while <span class="fs">Flagsmith</span> is in the state the plan was made from.</li>
+    <li><b>Change.</b> The script saves a snapshot, then makes one change through the <span class="fs">Flagsmith</span> CLI, addressing segments by id.</li>
+    <li><b>Check, or undo.</b> It evaluates the target and the control until two reads in a row agree. Any mismatch removes the change and checks again.</li>
+    <li><b>Trail.</b> A follow-up issue carries the end date; <code>audit</code>, <code>expire</code> and <code>graduate</code> use it later.</li>
+  </ol>
+  <p><b>The model talks to the person. The script talks to <span class="fs">Flagsmith</span>.</b> That split keeps the behaviour testable and the agent's context small: <code>SKILL.md</code> is ~480 words, a grant is one command, and the script answers in a few compact lines.</p>
+</section>
+
+<section aria-labelledby="verify">
+  <h2 id="verify">Verify it yourself</h2>
+  <p><b>1. See it</b> (no account needed). This runs the real <code>ea.sh</code> through its 31 integration tests, including a midway CLI error and a control user changing mid-write:</p>
+<pre><code>git clone https://github.com/saanvikrishna/flagsmith-early-access.git &amp;&amp; cd flagsmith-early-access
+python -m unittest bench/test_ea.py        # needs bash, jq and Python 3.10+</code></pre>
+  <p><b>2. Use it on your project.</b> You need <code>jq</code>, and <code>gh</code> for the end-date trail. On Windows, use Git Bash.</p>
+<pre><code>npm install -g @flagsmith/cli                                   # Flagsmith CLI v2
+cp -r skill/flagsmith-early-access ~/.claude/skills/            # install the skill
+export FLAGSMITH_API_KEY=...          # Flagsmith organisation API key
+export FLAGSMITH_ENVIRONMENT=...      # client-side environment key
+export FLAGSMITH_PROJECT=...          # project id or name</code></pre>
+  <p>Then ask your agent: <code>Give Acme early access to new_dashboard until 2027-01-15.</code> or <code>Handle the early-access request in issue #55.</code></p>
+  <p><b>3. Check the evidence.</b></p>
+  <ul class="links">
+    <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/raw.jsonl">results/bench/raw.jsonl</a> <span class="muted">the raw live runs</span></li>
+    <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/scenarios.md">results/scenarios.md</a> <span class="muted">per-run detail</span></li>
+    <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/bench/test_ea.py">bench/test_ea.py</a> <span class="muted">the 31 integration tests</span></li>
+  </ul>
+  <h3>Live on GitHub</h3>
+  <p>The run in the demo video left a real trail on the repository. Every comment and issue below was written by the skill.</p>
+  <div class="scroll"><table style="min-width:560px">
+    <thead><tr><th>Step</th><th>Artifact</th></tr></thead>
+    <tbody>
+      <tr><td>The request, and the skill's comment after the grant was verified</td><td><a href="https://github.com/saanvikrishna/flagsmith-early-access/issues/55">Issue #55</a>: segment id, target <code>user_1</code> ON, control <code>user_3</code> OFF</td></tr>
+      <tr><td>The follow-up issue that carries the end date</td><td><a href="https://github.com/saanvikrishna/flagsmith-early-access/issues/56">Issue #56</a>: due 2027-01-15, with the exact undo</td></tr>
+      <tr><td><code>expire</code> removes an overdue grant, verifies it and closes its issue</td><td><a href="https://github.com/saanvikrishna/flagsmith-early-access/issues/19">Issue #19</a>: segment removed, target back to default, control unchanged</td></tr>
+      <tr><td><code>expire</code> closes a follow-up issue that has no live override</td><td><a href="https://github.com/saanvikrishna/flagsmith-early-access/issues/44">Issue #44</a></td></tr>
+    </tbody></table></div>
+</section>
+
+</main>
+<footer><div class="wrap">Built by <a href="https://github.com/saanvikrishna">saanvikrishna</a> for Toggle Wars (WeMakeDevs &times; <span class="fs">Flagsmith</span>), Track 04: <span class="fs">Flagsmith</span> Agent Skills. MIT licensed.</div></footer>
+
+<script>
+(function(){
+  function fill(wrapId, rows){
+    var box = document.getElementById(wrapId);
+    if(!box || !Array.isArray(rows) || !rows.length) return false;
+    var tb = box.querySelector('tbody');
+    rows.forEach(function(r){
+      var tr = document.createElement('tr');
+      [r.model, r.trials, r.passed, r.wrote_before_yes, r.median_tokens].forEach(function(v, i){
+        var td = document.createElement('td');
+        if(i){ td.className = 'r'; }
+        td.textContent = (typeof v === 'number') ? v.toLocaleString('en-US') : (v == null ? '' : String(v));
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    box.hidden = false;
+    return true;
+  }
+  fetch('data.json', {cache:'no-cache'}).then(function(r){
+    if(!r.ok) throw new Error('bad status');
+    return r.json();
+  }).then(function(d){
+    var a = fill('trials-live', d.live);
+    var b = fill('trials-sim', d.simulator);
+    if(!a && !b) return;
+    if(d.updated){ document.getElementById('trials-updated').textContent = 'Updated ' + d.updated; }
+    document.getElementById('trials').hidden = false;
+  }).catch(function(){ /* section stays hidden */ });
+})();
+</script>
+</body>
+</html>

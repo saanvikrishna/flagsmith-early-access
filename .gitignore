@@ -22,3 +22,4 @@ Thumbs.db
 /tmp/
 bench/.runs/
 EARLY_ACCESS_SKILL_SPEC.md
+.claude/

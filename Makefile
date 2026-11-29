@@ -7,7 +7,7 @@ help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-12s %s
 ", $$1, $$2}' $(MAKEFILE_LIST)
 
-test: ## Run the 26 ea.sh integration tests and the example app tests
+test: ## Run the 31 ea.sh integration tests and the example app tests
 	$(PYTHON) -m unittest bench/test_ea.py -v
 	cd examples/acme-app && npm test
 

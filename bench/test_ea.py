@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -113,8 +114,19 @@ class EaTestCase(unittest.TestCase):
             "EA_VERIFY_WAIT": "0",
         })
         e.update(env)
-        return subprocess.run([BASH, EA.as_posix(), *args], capture_output=True, text=True, env=e,
-                              cwd=str(ROOT), timeout=300, encoding="utf-8")
+        e.setdefault("EA_TRAIT", "org_id")
+
+        def call(a: list[str]) -> subprocess.CompletedProcess:
+            return subprocess.run([BASH, EA.as_posix(), *a], capture_output=True, text=True, env=e,
+                                  cwd=str(ROOT), timeout=300, encoding="utf-8")
+
+        argv = list(args)
+        if "--approved" in argv and argv[0] in ("grant", "revoke"):
+            # approval is bound to a plan: take the code the preview prints, as a person saying yes would
+            m = re.search(r"--approved (\d+)\s*$", call([x for x in argv if x != "--approved"]).stdout)
+            if m:
+                argv.insert(argv.index("--approved") + 1, m.group(1))
+        return call(argv)
 
     def ev(self, flag: str, ident: str) -> bool:
         st = self.state()
@@ -293,6 +305,101 @@ class TestGrant(EaTestCase):
         self.assertIn("| acme | new_dashboard | segment ea-new_dashboard-acme | 2099-01-15 | ok | #4 |", r.stdout)
 
 
+class TestRehearseAndConfirm(EaTestCase):
+    GRANT = ("grant", "new_dashboard", "org:acme", "--expires", "2099-01-15")
+
+    def test_rehearse_runs_on_a_clone_and_leaves_production_untouched(self) -> None:
+        before = self.state()
+        r = self.ea(*self.GRANT, "--rehearse")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        lines = r.stdout.splitlines()
+        self.assertEqual(lines[0], "REHEARSED on a clone of Production: target=user_1:on control=user_3:off; clone deleted")
+        self.assertEqual(lines[1], "PLAN (Production)")
+        self.assertRegex(lines[-1], r"^STOP awaiting approval .* --approved \d+$")
+        st = self.state()
+        self.assertEqual(st["features"], before["features"], "production feature states untouched")
+        self.assertEqual(st["segments"], before["segments"], "no leftover rehearsal segment")
+        self.assertFalse([n for n in self.seg_names() if n.startswith("ea-rehearsal-")])
+        self.assertEqual(st.get("clones"), {}, "no leftover clone environment")
+        self.assertEqual(st["identities"], before["identities"])
+        calls = self.calls()
+        self.assertTrue(any(c.startswith("flagsmith environment clone Production ea-rehearsal-") for c in calls))
+        self.assertTrue(any(c.startswith("flagsmith environment delete ea-rehearsal-") for c in calls))
+        updates = [c for c in calls if c.startswith("flagsmith flag update ")]
+        self.assertEqual(len(updates), 1)
+        self.assertIn(" -e clonekey", updates[0], "the only override write names the clone")
+        # the rehearsal does not change the plan's approval code, and the real grant still applies
+        plain = self.ea(*self.GRANT)
+        self.assertEqual(plain.stdout.splitlines()[-1], lines[-1])
+        self.assertEqual(plain.stdout.splitlines()[0], "PLAN (Production)")
+        r = self.ea(*self.GRANT, "--approved")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.ev("new_dashboard", "user_1"))
+
+    def test_rehearse_failure_stops_without_a_plan(self) -> None:
+        before = self.state()
+        r = self.ea(*self.GRANT, "--rehearse", SIM_CLONE_EVAL="on")  # the control comes out ON in the clone
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip(), "STOP rehearsal failed: target=user_1:on control=user_3:on; "
+                                           "clone deleted; no changes made")
+        self.assertNotIn("PLAN", r.stdout)
+        st = self.state()
+        self.assertEqual(st["features"], before["features"])
+        self.assertEqual(st["segments"], before["segments"])
+        self.assertEqual(st.get("clones"), {})
+
+    def test_rehearse_write_fault_still_cleans_up(self) -> None:
+        r = self.ea(*self.GRANT, "--rehearse", SIM_FAIL="flag update --segment")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("STOP rehearsal failed: override in the clone failed", r.stdout)
+        self.assertIn("clone deleted; no changes made", r.stdout)
+        self.assertNotIn("PLAN", r.stdout)
+        self.assertEqual(self.state().get("clones"), {})
+        self.assertFalse([n for n in self.seg_names() if n.startswith("ea-rehearsal-")])
+        self.assertEqual(self.state()["features"], BASE["features"])
+
+    def test_human_confirm_required_when_enabled(self) -> None:
+        cdir = self.tmp / "confirm"
+        env = {"EA_HUMAN_CONFIRM": "1", "EA_CONFIRM_DIR": cdir.as_posix()}
+        r = self.ea(*self.GRANT, **env)
+        self.assertEqual(r.returncode, 3)
+        m = re.search(r"a person runs 'ea\.sh confirm (\d+)' in a terminal, and then re-run with --approved (\d+)$",
+                      r.stdout.strip())
+        self.assertTrue(m, r.stdout)
+        code = m.group(1)
+        self.assertEqual(code, m.group(2))
+        r = self.ea(*self.GRANT, "--approved", **env)  # right code, but nobody confirmed
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip(), f"STOP a person must confirm this plan first: run 'ea.sh confirm {code}' "
+                                           "in a terminal; nothing written")
+        self.assertEqual(self.writes(), [])
+        hook = {"EA_CONFIRM_TEST_TTY": "1", **env}
+        r = self.ea("confirm", code, EA_CONFIRM_ANSWER="Staging", **hook)  # wrong environment name
+        self.assertEqual(r.returncode, 3)
+        self.assertFalse((cdir / code).exists())
+        r = self.ea("confirm", code, EA_CONFIRM_ANSWER="Production", **hook)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip(), f"CONFIRMED {code}")
+        self.assertTrue((cdir / code).exists())
+        r = self.ea(*self.GRANT, "--approved", **env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.ev("new_dashboard", "user_1"))
+        self.assertFalse((cdir / code).exists(), "the confirmation is single-use")
+        n = len(self.writes())
+        r = self.ea("revoke", "new_dashboard", "org:acme", "--approved", **env)  # a new plan needs a new confirmation
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("a person must confirm this plan first", r.stdout)
+        self.assertEqual(len(self.writes()), n)
+        self.assertTrue(self.ev("new_dashboard", "user_1"))
+
+    def test_confirm_refuses_without_a_terminal(self) -> None:
+        cdir = self.tmp / "confirm"
+        r = self.ea("confirm", "12345", EA_HUMAN_CONFIRM="1", EA_CONFIRM_DIR=cdir.as_posix())
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.strip(), "STOP confirm must be run by a person in an interactive terminal")
+        self.assertFalse(cdir.exists())
+
+
 class TestRevoke(EaTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -311,7 +418,7 @@ class TestRevoke(EaTestCase):
 
     def test_revoke_preview_offers_exact_undo(self) -> None:
         r = self.ea("revoke", "new_dashboard", "org:acme")
-        self.assertIn("Undo   : ea.sh grant new_dashboard org:acme --expires 2099-01-15 --approved", r.stdout)
+        self.assertIn("Undo   : ea.sh grant new_dashboard org:acme --expires 2099-01-15", r.stdout)
 
     def test_failed_segment_delete_restores_without_duplicates(self) -> None:
         r = self.ea("revoke", "new_dashboard", "org:acme", "--approved", SIM_FAIL="segment delete")
