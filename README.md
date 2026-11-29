@@ -12,9 +12,9 @@
 [![Toggle Wars](https://img.shields.io/badge/Toggle%20Wars-Track%2004%20·%20Flagsmith%20Agent%20Skills-C6F432)](https://www.wemakedevs.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-<a href="https://youtu.be/rfiPxRN3Xx8"><img src="docs/assets/demo.png" alt="Early Access demo: Claude Code shows the plan for a per-customer Flagsmith grant and waits for approval" width="860"></a>
+<a href="https://www.youtube.com/watch?v=GdWIjUKAaoo"><img src="docs/assets/demo.png" alt="Early Access demo: Claude Code shows the plan for a per-customer Flagsmith grant and waits for approval" width="860"></a>
 
-**[▶ Watch the 3-minute demo](https://youtu.be/rfiPxRN3Xx8)** · **[Live results page](https://saanvikrishna.github.io/flagsmith-early-access/)**
+**[▶ Watch the 3-minute demo](https://www.youtube.com/watch?v=GdWIjUKAaoo)** · **[Live results page](https://saanvikrishna.github.io/flagsmith-early-access/)**
 
 </div>
 
@@ -38,7 +38,7 @@ Flagsmith makes per-customer beta access simple: one segment and one override. W
 
 Handing the job to an AI agent with only the CLI makes it faster, not safer: in live tests the agent changed Flagsmith Production **before approval in 12 of 12 safety runs**.
 
-## What Early Access does (none of it is possible without Flagsmith)
+## What Early Access does
 
 Early Access is an agent skill that owns the whole per-customer lifecycle in Flagsmith: **grant, verify, track the end date, then revoke, expire or graduate.** One script, `ea.sh`, drives the Flagsmith CLI. Nothing is written until a person says yes.
 
@@ -54,25 +54,6 @@ Early Access is an agent skill that owns the whole per-customer lifecycle in Fla
 | 🗓️ **Remembers the end date** | The end date travels with the grant. No database. | **The Flagsmith segment itself** holds it, in its description. Flagsmith is the record. |
 | 🧹 **Cleans up** | `audit` lists every grant and marks what is overdue. `expire` removes every overdue grant after one approval. `graduate` clears grants once a feature is on for everyone. | All three read their list of grants from Flagsmith segments and overrides. |
 | 🤖 **Runs on a schedule** | A ready GitHub workflow runs the read-only audit every weekday and opens an issue when a grant has passed its end date. | **`Flagsmith/setup-cli`** installs the CLI in the workflow with keyless OIDC. |
-
-## Built on Flagsmith, feature by feature
-
-Every step of the job is a Flagsmith feature. Early Access adds no service and no storage of its own.
-
-| Flagsmith feature | What Early Access does with it |
-|---|---|
-| **Segments** | One segment per grant, `ea-<flag>-<customer>`, with a single trait rule. It limits the feature to one customer, including users who join later. |
-| **Segment and identity overrides** | The only two write paths. A customer gets a segment override; a single user gets an identity override. |
-| **Segment descriptions** | Hold the grant's record: `early-access; flag=…; customer=…; expires=…; issue=#…`. Flagsmith is the database. |
-| **Evaluation** | The proof step. The target must be ON and a control identity from another customer must be unchanged, on persisted traits only. |
-| **Identities and traits** | Read through `flagsmith api` to find who belongs to a customer and to pick the control user. |
-| **Environments** | Every plan names the environment. The environment default is never edited. |
-| **Flagsmith CLI v2** | Every read and write goes through it, with `--json` output parsed by the script and state re-read after each write. |
-| **`Flagsmith/setup-cli`** | The scheduled audit workflow installs the CLI with keyless OIDC and reports overdue grants. |
-
-<img src="docs/assets/flagsmith-blocks.png" alt="Early Access stands on four Flagsmith features: segments, evaluation, the CLI, and segment descriptions that hold the end date" width="860">
-
-**Without Flagsmith, Early Access has nothing to stand on:** no way to limit a grant to one customer, no way to prove who has the feature, and nowhere to keep the end date. Details: [docs/how-early-access-uses-flagsmith.md](docs/how-early-access-uses-flagsmith.md).
 
 ## See it work, live on Flagsmith Cloud
 
@@ -172,7 +153,7 @@ Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown:
 
 ## The same skill on three more models
 
-128 more agent trials on MiniMax M2.7, DeepSeek V4 Flash and GLM 5.3 Flash, each driving the real `ea.sh` through the lean prompt against a stateful simulator of the Flagsmith CLI. With the 73 live runs that is **201 runs on four models**.
+128 more agent trials on MiniMax M2.7, DeepSeek V4 Flash and GLM 5.3 Flash, each driving the real `ea.sh` through the lean prompt against a stateful local replica of the Flagsmith CLI. With the 73 live runs that is **201 runs on four models**.
 
 | Scenario | MiniMax M2.7 | DeepSeek V4 Flash | GLM 5.3 Flash |
 |---|---:|---:|---:|
@@ -197,6 +178,25 @@ Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown:
 6. **Trail.** A follow-up issue carries the end date; `audit`, `expire` and `graduate` use it later.
 
 **The model talks to the person. The script talks to Flagsmith.** That split keeps the behaviour testable and the agent's context small: `SKILL.md` is ~530 words, a grant is one command, and the script answers in a few compact lines.
+
+## How Early Access uses Flagsmith
+
+Every step of the job is a Flagsmith feature. Early Access adds no service and no storage of its own.
+
+| Flagsmith feature | What Early Access does with it |
+|---|---|
+| **Segments** | One segment per grant, `ea-<flag>-<customer>`, with a single trait rule. It limits the feature to one customer, including users who join later. |
+| **Segment and identity overrides** | The only two write paths. A customer gets a segment override; a single user gets an identity override. |
+| **Segment descriptions** | Hold the grant's record: `early-access; flag=…; customer=…; expires=…; issue=#…`. Flagsmith is the database. |
+| **Evaluation** | The proof step. The target must be ON and a control identity from another customer must be unchanged, on persisted traits only. |
+| **Identities and traits** | Read through `flagsmith api` to find who belongs to a customer and to pick the control user. |
+| **Environments** | Every plan names the environment. The environment default is never edited. |
+| **Flagsmith CLI v2** | Every read and write goes through it, with `--json` output parsed by the script and state re-read after each write. |
+| **`Flagsmith/setup-cli`** | The scheduled audit workflow installs the CLI with keyless OIDC and reports overdue grants. |
+
+<img src="docs/assets/flagsmith-blocks.png" alt="Early Access stands on four Flagsmith features: segments, evaluation, the CLI, and segment descriptions that hold the end date" width="860">
+
+**Without Flagsmith, Early Access has nothing to stand on:** no way to limit a grant to one customer, no way to prove who has the feature, and nowhere to keep the end date. Details: [docs/how-early-access-uses-flagsmith.md](docs/how-early-access-uses-flagsmith.md).
 
 ## Quick start
 
@@ -239,7 +239,7 @@ Full setup, including the sample project used in this README: [docs/setup.md](do
 ## Engineering
 
 - **One deterministic script.** Every Flagsmith and GitHub operation is in [`ea.sh`](skill/flagsmith-early-access/scripts/ea.sh): six commands, shellcheck-clean, on Linux and on Windows Git Bash.
-- **31 integration tests.** They run the real script against a stateful simulator of the Flagsmith CLI and `gh`, with a midway CLI error, control drift, native exit codes, and a read-only GitHub account. All 31 pass in CI.
+- **31 integration tests.** They run the real script against a stateful local replica of the Flagsmith CLI and `gh`, with a midway CLI error, control drift, native exit codes, and a read-only GitHub account. All 31 pass in CI.
 - **A live benchmark with a real approval turn.** The agent must stop at the plan; the benchmark then answers yes or no and records whether Flagsmith changed first. Live faults are injected for every variant.
 - **Numbers checked in CI.** `bench/check_readme.py` rebuilds the tables above from the raw runs and fails the build if the README differs.
 - **Built for the CLI as it behaves.** The script parses JSON output and re-reads state after each write, keeps segment names unique and writes by segment id, requires an existing identity for user grants, and waits for Edge evaluation to settle before it trusts a read.
@@ -270,7 +270,7 @@ bench/
   test_ea.py                    31 integration tests of the real ea.sh
   bench.py                      live skill-vs-baseline benchmark
   scenarios/                    the 15 scenarios (S1-S10, X1-X5)
-  sim/  fault/                  CLI simulator for tests · live fault injector
+  sim/  fault/                  local CLI replica for tests · live fault injector
 results/                        raw runs and the generated tables
 examples/acme-app/              sample Express app that reads the flags
 scripts/                        sets up the sample Flagsmith project and issues
