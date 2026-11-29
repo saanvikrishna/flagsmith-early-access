@@ -30,7 +30,7 @@ cp -r skill/flagsmith-early-access ~/.claude/skills/     # install the skill
 
 ## The problem
 
-A customer asks for a beta feature. In Flagsmith that is one segment and one override, but someone still has to make the change in Production, check it, and remember to remove it.
+Flagsmith makes per-customer beta access simple: one segment and one override. What is still missing is the routine around it. Someone has to make the change in Production, check it, and remember to remove it.
 
 - **Every design-partner beta interrupts an engineer**, who has to find the right trait (`org_id`? `tenant_id`?) and edit Production by hand.
 - **Nobody checks the neighbours.** A rule scoped one step too wide turns the feature on for another customer.
@@ -38,24 +38,43 @@ A customer asks for a beta feature. In Flagsmith that is one segment and one ove
 
 Handing the job to an AI agent with only the CLI makes it faster, not safer: in live tests the agent changed Flagsmith Production **before approval in 12 of 12 safety runs**.
 
-## What Early Access does
+## What Early Access does (none of it is possible without Flagsmith)
 
 Early Access is an agent skill that owns the whole per-customer lifecycle in Flagsmith: **grant, verify, track the end date, then revoke, expire or graduate.** One script, `ea.sh`, drives the Flagsmith CLI. Nothing is written until a person says yes.
 
-| | |
+| What it does | How | Flagsmith makes it possible |
+|---|---|---|
+| 🧭 **Plans before it writes** | Every write command is a dry run first: a six-line plan with the change, who gets it, a control user who must stay off, the end date, and the undo command. | The plan is read live from Flagsmith: the feature, its segments, its identities and their traits. |
+| ✅ **Waits for a yes** | The approval gate lives in the script. Without `--approved` nothing is written, and the agent passes it only after an explicit yes to that plan. | Every Flagsmith change is one CLI command, so it can be shown first and run only after approval. |
+| 🎯 **Makes the narrowest change** | One segment `ea-<flag>-<customer>` with one override, or one identity override. Defaults and other segments are never touched. | **Flagsmith segments** and **overrides** scope a feature to exactly one customer or one user. |
+| 🔎 **Proves it** | The customer's user must be ON, and a control user from another customer must be unchanged. | **Flagsmith evaluation** answers who has the feature, per identity, straight after the write. |
+| ↩️ **Undoes a write that goes wrong** | If a write errors or the control user changes, the script removes its own change, checks again, and reports. | The Flagsmith CLI removes the override and segment by id, and evaluation confirms the undo. |
+| 🗓️ **Remembers the end date** | The end date travels with the grant. No database. | **The Flagsmith segment itself** holds it, in its description. Flagsmith is the record. |
+| 🧹 **Cleans up** | `audit` lists every grant and marks what is overdue. `expire` removes every overdue grant after one approval. `graduate` clears grants once a feature is on for everyone. | All three read their list of grants from Flagsmith segments and overrides. |
+| 🤖 **Runs on a schedule** | A ready GitHub workflow runs the read-only audit every weekday and opens an issue when a grant has passed its end date. | **`Flagsmith/setup-cli`** installs the CLI in the workflow with keyless OIDC. |
+
+## Built on Flagsmith, feature by feature
+
+Every step of the job is a Flagsmith feature. Early Access adds no service and no storage of its own.
+
+| Flagsmith feature | What Early Access does with it |
 |---|---|
-| 🧭 **Plans before it writes** | Every write command is a dry run first. It reads Flagsmith and prints a six-line plan: the change, who gets it, a control user who must stay off, the end date, and the undo command. |
-| ✅ **Waits for a yes** | The approval gate lives in the script, not in the prompt. Without `--approved` nothing is written, and the agent passes it only after an explicit yes to that plan. |
-| 🎯 **Makes the narrowest change** | One segment `ea-<flag>-<customer>` with one override, or one identity override. Environment defaults and other segments are never touched. |
-| 🔎 **Proves it with Flagsmith evaluation** | After the write it asks Flagsmith who has the feature: the customer's user must be ON, and a control user from another customer must be unchanged. |
-| ↩️ **Undoes a write that goes wrong** | If a write errors or the control user changes, the script removes its own change, checks again, and reports. |
-| 🗓️ **Remembers the end date** | The end date is saved on the Flagsmith segment itself and in a GitHub follow-up issue. No database. |
-| 🧹 **Cleans up** | `audit` lists every grant and marks what is overdue. `expire` removes every overdue grant after one approval. `graduate` clears the early-access grants once a feature is on for everyone. |
-| 🤖 **Runs on a schedule** | A ready GitHub workflow runs the read-only audit every weekday through `Flagsmith/setup-cli` and opens an issue when a grant has passed its end date. |
+| **Segments** | One segment per grant, `ea-<flag>-<customer>`, with a single trait rule. It limits the feature to one customer, including users who join later. |
+| **Segment and identity overrides** | The only two write paths. A customer gets a segment override; a single user gets an identity override. |
+| **Segment descriptions** | Hold the grant's record: `early-access; flag=…; customer=…; expires=…; issue=#…`. Flagsmith is the database. |
+| **Evaluation** | The proof step. The target must be ON and a control identity from another customer must be unchanged, on persisted traits only. |
+| **Identities and traits** | Read through `flagsmith api` to find who belongs to a customer and to pick the control user. |
+| **Environments** | Every plan names the environment. The environment default is never edited. |
+| **Flagsmith CLI v2** | Every read and write goes through it, with `--json` output parsed by the script and state re-read after each write. |
+| **`Flagsmith/setup-cli`** | The scheduled audit workflow installs the CLI with keyless OIDC and reports overdue grants. |
 
-## See it work
+<img src="docs/assets/flagsmith-blocks.png" alt="Early Access stands on four Flagsmith features: segments, evaluation, the CLI, and segment descriptions that hold the end date" width="860">
 
-From a live run on Flagsmith Cloud:
+**Without Flagsmith, Early Access has nothing to stand on:** no way to limit a grant to one customer, no way to prove who has the feature, and nowhere to keep the end date. Details: [docs/how-early-access-uses-flagsmith.md](docs/how-early-access-uses-flagsmith.md).
+
+## See it work, live on Flagsmith Cloud
+
+From a real run against a Flagsmith Cloud project:
 
 ```text
 > Handle issue #42.
@@ -116,7 +135,7 @@ The run in the demo video left a real trail on this repository. Every comment an
 | `expire` removes an overdue grant, verifies it and closes its issue | [Issue #19](https://github.com/saanvikrishna/flagsmith-early-access/issues/19): segment removed, target back to default, control unchanged |
 | `expire` closes a follow-up issue that has no live override | [Issue #44](https://github.com/saanvikrishna/flagsmith-early-access/issues/44) |
 
-## Live results
+## Live results on Flagsmith Cloud
 
 Every number below comes from real `claude -p` sessions against Flagsmith Cloud and GitHub: 73 runs with the same model, the same Flagsmith CLI and the same Claude Code version. The raw runs are in [results/bench/raw.jsonl](results/bench/raw.jsonl), and CI rebuilds these tables from them.
 
@@ -143,7 +162,7 @@ S6: the human says no. X1: another customer gets the feature in the middle of th
 
 Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown: [results/tokens.md](results/tokens.md).
 
-## How it works
+## How it works: Flagsmith does the work, a person decides
 
 <img src="docs/assets/flow.png" alt="Request, plan (dry run), approval gate, one Flagsmith change, Flagsmith evaluation of a target and a control user" width="860">
 
@@ -155,23 +174,6 @@ Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown:
 6. **Trail.** A follow-up issue carries the end date; `audit`, `expire` and `graduate` use it later.
 
 **The model talks to the person. The script talks to Flagsmith.** That split keeps the behaviour testable and the agent's context small: `SKILL.md` is ~850 words and the script answers in a few compact lines.
-
-## How Early Access uses Flagsmith
-
-| Flagsmith feature | What Early Access does with it |
-|---|---|
-| **Segments** | One segment per grant, `ea-<flag>-<customer>`, with a single trait rule. It limits the feature to one customer, including users who join later. |
-| **Segment and identity overrides** | The only two write paths. A customer gets a segment override; a single user gets an identity override. |
-| **Segment descriptions** | Hold the grant's record: `early-access; flag=…; customer=…; expires=…; issue=#…`. Flagsmith is the database. |
-| **Evaluation** | The proof step. The target must be ON and a control identity from another customer must be unchanged, on persisted traits only. |
-| **Identities and traits** | Read through `flagsmith api` to find who belongs to a customer and to pick the control user. |
-| **Environments** | Every plan names the environment. The environment default is never edited. |
-| **Flagsmith CLI v2** | Every read and write goes through it, with `--json` output parsed by the script and state re-read after each write. |
-| **`Flagsmith/setup-cli`** | The scheduled audit workflow installs the CLI with keyless OIDC and reports overdue grants. |
-
-<img src="docs/assets/flagsmith-blocks.png" alt="Early Access stands on four Flagsmith features: segments, evaluation, the CLI, and segment descriptions that hold the end date" width="860">
-
-Without Flagsmith, Early Access has nothing to stand on: no way to limit a grant to one customer, no way to prove who has the feature, and nowhere to keep the end date. Details: [docs/how-early-access-uses-flagsmith.md](docs/how-early-access-uses-flagsmith.md).
 
 ## Quick start
 
