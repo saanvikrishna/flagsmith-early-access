@@ -93,6 +93,17 @@ And the audit, straight from Flagsmith and GitHub:
 SUMMARY env=Production grants=3 overdue=1 stale_issues=1 untracked=1
 ```
 
+## Live on GitHub
+
+The run in the demo video left a real trail on this repository. Every comment and issue below was written by the skill:
+
+| Step | Real artifact |
+|---|---|
+| The request, and the skill's comment after the grant was verified | [Issue #42](https://github.com/saanvikrishna/flagsmith-early-access/issues/42): segment id, target `user_1` ON, control `user_3` OFF |
+| The follow-up issue that carries the end date | [Issue #43](https://github.com/saanvikrishna/flagsmith-early-access/issues/43): due 2027-01-15, with the exact undo |
+| `expire` removes an overdue grant, verifies it and closes its issue | [Issue #19](https://github.com/saanvikrishna/flagsmith-early-access/issues/19): segment removed, target back to default, control unchanged |
+| `expire` closes a follow-up issue that has no live override | [Issue #44](https://github.com/saanvikrishna/flagsmith-early-access/issues/44) |
+
 ## Live results
 
 Every number below comes from real `claude -p` sessions against Flagsmith Cloud and GitHub: 73 runs with the same model, the same Flagsmith CLI and the same Claude Code version. The raw runs are in [results/bench/raw.jsonl](results/bench/raw.jsonl), and CI rebuilds these tables from them.
