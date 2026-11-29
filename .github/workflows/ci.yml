@@ -23,7 +23,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   skill-and-docs-lint:
-    name: Skill & Docs Validation
+    name: Skill Validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,8 +49,8 @@ jobs:
           assert words <= 2000, f"SKILL.md exceeds 2000 words ({words})"
           EOF
 
-  scripts-and-harness-tests:
-    name: Scripts, Seed & Harness Tests
+  skill-tests:
+    name: Skill Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,48 +60,19 @@ jobs:
       - name: Install jq and shellcheck
         run: sudo apt-get update && sudo apt-get install -y jq shellcheck
       - name: Lint shell scripts
-        run: |
-          shopt -s nullglob
-          scripts=(skill/flagsmith-early-access/scripts/*.sh)
-          if [ ${#scripts[@]} -gt 0 ]; then
-            shellcheck "${scripts[@]}"
-          else
-            echo "No shell scripts yet; skipping."
-          fi
+        run: shellcheck skill/flagsmith-early-access/scripts/*.sh
       - name: README numbers match benchmark results
-        run: python3 harness/check_readme.py
-      - name: Run Python unit & mock tests
-        run: |
-          ran=0
-          for dir in demo-seed harness self-hosted tui; do
-            if [ -d "$dir" ] && [ -n "$(find "$dir" -maxdepth 1 -name 'test_*.py' -print -quit)" ]; then
-              python3 -m unittest discover -s "$dir" -p "test_*.py" -v
-              ran=1
-            fi
-          done
-          if [ "$ran" -eq 0 ]; then
-            echo "No Python test files yet; skipping."
-          fi
+        run: python3 bench/check_readme.py
+      - name: Run ea.sh integration tests (fault injection)
+        run: python3 -m unittest bench/test_ea.py -v
 
-  demo-app-tests:
-    name: Demo App & VS Code Extension Tests
+  example-app-tests:
+    name: Example App Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install and test demo-app
-        run: |
-          if [ -f demo-app/package.json ]; then
-            cd demo-app && npm ci && npm test
-          else
-            echo "demo-app not added yet; skipping."
-          fi
-      - name: Test VS Code extension
-        run: |
-          if [ -f vscode-extension/test/extension.test.js ]; then
-            node --test vscode-extension/test/extension.test.js
-          else
-            echo "vscode-extension not added yet; skipping."
-          fi
+      - name: Install and test the example app
+        run: cd examples/acme-app && npm ci && npm test
