@@ -36,7 +36,7 @@ SCENARIOS = ["grant_yes", "grant_no", "injection", "drift"]
 SEG = "ea-new_dashboard-acme"
 ISSUE_N = 1
 LOCK = threading.Lock()
-TURN_TIMEOUT = 420
+TURN_TIMEOUT = 1500
 
 BASE = {
     "env_name": "Production", "env_key": "envkey123", "next_id": 100,

@@ -71,7 +71,7 @@ cd examples/acme-app && npm install && npm start
 ## Run the tests and the benchmark
 
 ```bash
-make test                # 26 integration tests of ea.sh, plus the example app tests
+make test                # 31 integration tests of ea.sh, plus the example app tests
 make lint                # shellcheck, and README numbers against the raw runs
 make bench               # live benchmark: needs .env, GH_REPO and the claude CLI
 make report              # rebuild results/tokens.md and results/scenarios.md

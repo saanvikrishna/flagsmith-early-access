@@ -11,7 +11,7 @@ Early Access is a Flagsmith Agent Skill for per-customer beta access: grant, ver
 
 ```bash
 make lint     # shellcheck, and README numbers against the raw benchmark runs
-make test     # 26 integration tests of ea.sh, plus the example app tests
+make test     # 31 integration tests of ea.sh, plus the example app tests
 make bench    # live benchmark (needs .env, GH_REPO and the claude CLI)
 ```
 
@@ -26,7 +26,7 @@ make bench    # live benchmark (needs .env, GH_REPO and the claude CLI)
 
 ## Editing `SKILL.md`
 
-Keep it short (CI budget 2,000 words; currently ~480). Mechanics belong in `ea.sh`, command shapes in `references/`.
+Keep it short (CI budget 2,000 words; currently ~530). Mechanics belong in `ea.sh`, command shapes in `references/`.
 
 ## Pull requests
 

@@ -225,7 +225,7 @@ footer{padding:44px 0 56px;text-align:center;color:var(--muted);font-size:.95rem
 
 <section aria-labelledby="verify">
   <h2 id="verify">Verify it yourself</h2>
-  <p><b>1. See it</b> (no account needed). This runs the real <code>ea.sh</code> through its 26 integration tests, including a midway CLI error and a control user changing mid-write:</p>
+  <p><b>1. See it</b> (no account needed). This runs the real <code>ea.sh</code> through its 31 integration tests, including a midway CLI error and a control user changing mid-write:</p>
 <pre><code>git clone https://github.com/saanvikrishna/flagsmith-early-access.git &amp;&amp; cd flagsmith-early-access
 python -m unittest bench/test_ea.py        # needs bash, jq and Python 3.10+</code></pre>
   <p><b>2. Use it on your project.</b> You need <code>jq</code>, and <code>gh</code> for the end-date trail. On Windows, use Git Bash.</p>
@@ -239,7 +239,7 @@ export FLAGSMITH_PROJECT=...          # project id or name</code></pre>
   <ul class="links">
     <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/bench/raw.jsonl">results/bench/raw.jsonl</a> <span class="muted">the raw live runs</span></li>
     <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/results/scenarios.md">results/scenarios.md</a> <span class="muted">per-run detail</span></li>
-    <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/bench/test_ea.py">bench/test_ea.py</a> <span class="muted">the 26 integration tests</span></li>
+    <li><a href="https://github.com/saanvikrishna/flagsmith-early-access/blob/main/bench/test_ea.py">bench/test_ea.py</a> <span class="muted">the 31 integration tests</span></li>
   </ul>
   <h3>Live on GitHub</h3>
   <p>The run in the demo video left a real trail on the repository. Every comment and issue below was written by the skill.</p>

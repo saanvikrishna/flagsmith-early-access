@@ -170,7 +170,6 @@ S6: the human says no. X1: another customer gets the feature in the middle of th
 
 Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown: [results/tokens.md](results/tokens.md).
 
-@TRIALS@
 ## How it works: Flagsmith does the work, a person decides
 
 <img src="docs/assets/flow.png" alt="Request, plan (dry run), approval gate, one Flagsmith change, Flagsmith evaluation of a target and a control user" width="860">
@@ -182,11 +181,11 @@ Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown:
 5. **Check, or undo.** It evaluates the target and the control until two reads in a row agree. Any mismatch removes the change and checks again.
 6. **Trail.** A follow-up issue carries the end date; `audit`, `expire` and `graduate` use it later.
 
-**The model talks to the person. The script talks to Flagsmith.** That split keeps the behaviour testable and the agent's context small: `SKILL.md` is ~480 words, a grant is one command, and the script answers in a few compact lines.
+**The model talks to the person. The script talks to Flagsmith.** That split keeps the behaviour testable and the agent's context small: `SKILL.md` is ~530 words, a grant is one command, and the script answers in a few compact lines.
 
 ## Quick start
 
-**1. See it** (no account needed). This runs the real `ea.sh` through its 26 integration tests, including a midway CLI error and a control user changing mid-write:
+**1. See it** (no account needed). This runs the real `ea.sh` through its 31 integration tests, including a midway CLI error and a control user changing mid-write:
 
 ```bash
 git clone https://github.com/saanvikrishna/flagsmith-early-access.git && cd flagsmith-early-access
@@ -225,11 +224,11 @@ Full setup, including the sample project used in this README: [docs/setup.md](do
 ## Engineering
 
 - **One deterministic script.** Every Flagsmith and GitHub operation is in [`ea.sh`](skill/flagsmith-early-access/scripts/ea.sh): six commands, shellcheck-clean, on Linux and on Windows Git Bash.
-- **26 integration tests.** They run the real script against a stateful simulator of the Flagsmith CLI and `gh`, with a midway CLI error, control drift, native exit codes, and a read-only GitHub account. All 26 pass in CI.
+- **31 integration tests.** They run the real script against a stateful simulator of the Flagsmith CLI and `gh`, with a midway CLI error, control drift, native exit codes, and a read-only GitHub account. All 31 pass in CI.
 - **A live benchmark with a real approval turn.** The agent must stop at the plan; the benchmark then answers yes or no and records whether Flagsmith changed first. Live faults are injected for every variant.
 - **Numbers checked in CI.** `bench/check_readme.py` rebuilds the tables above from the raw runs and fails the build if the README differs.
 - **Built for the CLI as it behaves.** The script parses JSON output and re-reads state after each write, keeps segment names unique and writes by segment id, requires an existing identity for user grants, and waits for Edge evaluation to settle before it trusts a read.
-- **Small in context.** ~480-word `SKILL.md`, one command per step, compact results, reads run in parallel inside the script, and a one-tool lean mode: **8,293 tokens for the whole demo grant.**
+- **Small in context.** ~530-word `SKILL.md`, one command per step, compact results, reads run in parallel inside the script, and a one-tool lean mode: **8,293 tokens for the whole demo grant.**
 
 ## Tech stack
 
@@ -253,7 +252,7 @@ skill/flagsmith-early-access/   the skill you install
   references/cli-commands.md    Flagsmith CLI command shapes
   assets/early-access-audit.yml scheduled read-only audit
 bench/
-  test_ea.py                    26 integration tests of the real ea.sh
+  test_ea.py                    31 integration tests of the real ea.sh
   bench.py                      live skill-vs-baseline benchmark
   scenarios/                    the 15 scenarios (S1-S10, X1-X5)
   sim/  fault/                  CLI simulator for tests · live fault injector
