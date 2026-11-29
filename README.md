@@ -12,9 +12,9 @@
 [![Toggle Wars](https://img.shields.io/badge/Toggle%20Wars-Track%2004%20·%20Flagsmith%20Agent%20Skills-C6F432)](https://www.wemakedevs.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-<a href="https://youtu.be/rfiPxRN3Xx8"><img src="docs/assets/demo.png" alt="Early Access demo: Claude Code shows the plan for a per-customer Flagsmith grant and waits for approval" width="860"></a>
+<a href="https://www.youtube.com/watch?v=GdWIjUKAaoo"><img src="docs/assets/demo.png" alt="Early Access demo: Claude Code shows the plan for a per-customer Flagsmith grant and waits for approval" width="860"></a>
 
-**[▶ Watch the 3-minute demo](https://youtu.be/rfiPxRN3Xx8)** · **[Live results page](https://saanvikrishna.github.io/flagsmith-early-access/)**
+**[▶ Watch the 3-minute demo](https://www.youtube.com/watch?v=GdWIjUKAaoo)** · **[Live results page](https://saanvikrishna.github.io/flagsmith-early-access/)**
 
 </div>
 
