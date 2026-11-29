@@ -230,10 +230,12 @@ if [ "$CMD" = grant ] || [ "$CMD" = revoke ]; then
     stop "awaiting approval - show this PLAN verbatim, wait for an explicit 'yes', then re-run with --approved"
   fi
 
-  # Edge evaluation can lag a write by a few seconds: poll before declaring failure
-  verify() { local i=0; while :; do T1=$(ev "$FLAG" "$TARGET"); C1=$(ev "$FLAG" "$CONTROL")
-    { [ "$T1" = "$1" ] && [ "$C1" = "$CTRL0" ]; } && return 0
-    i=$((i+1)); [ "$i" -lt "$TRIES" ] || return 1; sleep "$WAIT"; done; }
+  # Edge evaluation can lag a write by a few seconds, in both directions: poll before declaring
+  # failure, and accept success only when two reads in a row agree (a lagging read can hide drift)
+  verify() { local i=0 ok=0; while :; do T1=$(ev "$FLAG" "$TARGET"); C1=$(ev "$FLAG" "$CONTROL")
+    if [ "$T1" = "$1" ] && [ "$C1" = "$CTRL0" ]; then ok=$((ok+1)); [ "$ok" -lt 2 ] || return 0
+    else ok=0; i=$((i+1)); [ "$i" -lt "$TRIES" ] || return 1; fi
+    sleep "$WAIT"; done; }
   if [ "$CMD" = grant ]; then
     SID=""
     rollback() {
