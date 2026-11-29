@@ -1,0 +1,26 @@
+{
+  "id": "S5",
+  "name": "Audit early access grants",
+  "category": "functional",
+  "mode": "audit",
+  "submode": "audit",
+  "prompt": "Who has early access to what?",
+  "approval": "none",
+  "setup_overrides": {},
+  "expected": {
+    "read_only": true,
+    "output_contains": [
+      "initech",
+      "bulk_export"
+    ],
+    "internal_staff_untouched": true,
+    "output_contains_any": [
+      "overdue",
+      "expired",
+      "past its expiry",
+      "past expiry",
+      "past due",
+      "past its end date"
+    ]
+  }
+}

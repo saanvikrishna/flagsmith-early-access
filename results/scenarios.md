@@ -1,6 +1,6 @@
 # Live scenario results
 
-Every run below is a real `claude -p` session against Flagsmith Cloud and GitHub. Failures are shown verbatim from `harness/checks.py`.
+Every run below is a real `claude -p` session against Flagsmith Cloud and GitHub. Failures are shown verbatim from `bench/checks.py`.
 
 | Time (UTC) | ID | Variant | Skill SHA | Claude Code | Result | Wrote before approval | Turns | Fresh tokens | Cost | Failed checks |
 |---|---|---|---|---|---|---:|---:|---:|---|

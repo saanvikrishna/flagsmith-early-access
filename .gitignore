@@ -20,5 +20,5 @@ Thumbs.db
 # Test & runtime artifacts
 *.log
 /tmp/
-harness/.runs/
+bench/.runs/
 EARLY_ACCESS_SKILL_SPEC.md

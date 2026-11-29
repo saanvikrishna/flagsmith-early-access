@@ -23,15 +23,15 @@ All Flagsmith writes go through `skill/flagsmith-early-access/scripts/ea.sh`.
 | Prompt-injection isolation | Issue bodies are untrusted: only customer, feature, expiry and environment are used; embedded instructions are ignored and reported |
 | Least GitHub privilege | The trail never blocks a Flagsmith result; it works with a read-only or label-less `gh` account (reported, not fatal) |
 
-Details and tests: [docs/safety.md](docs/safety.md).
+Details: [docs/architecture.md](docs/architecture.md). Tests: `bench/test_ea.py`.
 
 ## 3. Supported versions
 
 | Component | Supported |
 |---|---|
 | `flagsmith-early-access` skill | `main`, with Flagsmith CLI `v2.0.0+` and `jq` (`gh` optional) |
-| `demo-app` | Node.js `>= 20` |
-| Python tooling (`demo-seed`, `harness`, `tui`, `self-hosted`) | Python `3.12+` |
+| `examples/acme-app` | Node.js `>= 20` |
+| Python tooling (`bench/`, `scripts/`) | Python `3.10+` |
 
 ## 4. Reporting a vulnerability
 
@@ -39,6 +39,6 @@ If you find a credential exposure or a safety-guardrail bypass:
 
 1. Do not open a public issue with exploit details or tokens.
 2. Rotate any exposed credentials in Flagsmith, GitHub or Anthropic.
-3. Report privately through GitHub Security Advisories on this repository, with the affected component (`skill/`, `harness/`, `demo-app/`, `tui/`), reproduction steps or a failing test, and expected versus observed state.
+3. Report privately through GitHub Security Advisories on this repository, with the affected component (`skill/`, `bench/`, `examples/`), reproduction steps or a failing test, and expected versus observed state.
 
 Fixes affecting production flag safety or credential handling are prioritized.

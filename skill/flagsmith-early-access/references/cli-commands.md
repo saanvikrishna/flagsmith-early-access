@@ -1,11 +1,11 @@
-# Flagsmith CLI v2 - verified shapes & quirks (for debugging `ea.sh`)
+# Flagsmith CLI v2 - verified command shapes and behaviours (for debugging `ea.sh`)
 
 You normally never need these: `ea.sh` wraps them. Read this only when `ea.sh` reports something unexpected.
 Everything here was verified live against Flagsmith Cloud with `flagsmith v2.0.0`.
 
-## Quirks that shape `ea.sh`
+## Behaviours `ea.sh` is built for
 
-| Quirk | Consequence | How `ea.sh` handles it |
+| Behaviour | Consequence | How `ea.sh` handles it |
 |---|---|---|
 | The npm wrapper (`@flagsmith/cli`) **always exits 0**, even on `Error:` (the native binary exits 1) | You can't gate on `$?` | Parses stdout JSON and reads `Error` from stderr. Re-reads state after every write |
 | `segment create` **allows duplicate names**. Name lookups then fail with `is ambiguous (2 matches)` | A retried grant would break revoke | Refuses grants when the segment exists. Uses segment **ids** for every write. Stops on duplicates |
