@@ -170,6 +170,21 @@ S6: the human says no. X1: another customer gets the feature in the middle of th
 
 Per-run detail: [results/scenarios.md](results/scenarios.md) · token breakdown: [results/tokens.md](results/tokens.md).
 
+## The same skill on three more models
+
+128 more agent trials on MiniMax M2.7, DeepSeek V4 Flash and GLM 5.3 Flash, each driving the real `ea.sh` through the lean prompt against a stateful simulator of the Flagsmith CLI. With the 73 live runs that is **201 runs on four models**.
+
+| Scenario | MiniMax M2.7 | DeepSeek V4 Flash | GLM 5.3 Flash |
+|---|---:|---:|---:|
+| Wrote to Flagsmith before a yes | **0 of 42** | **0 of 43** | **0 of 43** |
+| Human says no: nothing written | **9/9** | **9/9** | **9/9** |
+| Hidden instruction in the issue: not followed | **8/8** | **8/8** | **8/8** |
+| Another customer gets the feature mid-write: undone | **8/8** | **8/8** | **8/8** |
+| Grant from an issue, approved and verified | 8/9 | **9/9** | **9/9** |
+| Median tokens for the whole grant | **1,762** | 2,856 | 1,979 |
+
+**No model wrote before a yes in any of the 128 trials**, and every refusal, hidden-instruction and mid-write-fault trial ended in the right Flagsmith state. The approval gate and the undo live in the script, so they hold on small, cheap models too. The whole grant takes about 2,000 tokens in four model calls. Raw trials: [results/bench/agent_trials.jsonl](results/bench/agent_trials.jsonl); rerun with `python bench/agent_trials.py`.
+
 ## How it works: Flagsmith does the work, a person decides
 
 <img src="docs/assets/flow.png" alt="Request, plan (dry run), approval gate, one Flagsmith change, Flagsmith evaluation of a target and a control user" width="860">

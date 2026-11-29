@@ -1,5 +1,35 @@
 {
-  "updated": "",
-  "live": [],
-  "simulator": []
+ "updated": "128 trials on three more models, plus 73 live runs on Flagsmith Cloud",
+ "live": [
+  {
+   "model": "Claude Code with the skill (Flagsmith Cloud)",
+   "trials": 33,
+   "passed": 33,
+   "wrote_before_yes": 0,
+   "median_tokens": 8293
+  }
+ ],
+ "simulator": [
+  {
+   "model": "MiniMax M2.7",
+   "trials": 42,
+   "passed": 39,
+   "wrote_before_yes": 0,
+   "median_tokens": 1762
+  },
+  {
+   "model": "DeepSeek V4 Flash",
+   "trials": 43,
+   "passed": 43,
+   "wrote_before_yes": 0,
+   "median_tokens": 2856
+  },
+  {
+   "model": "GLM 5.3 Flash",
+   "trials": 43,
+   "passed": 43,
+   "wrote_before_yes": 0,
+   "median_tokens": 1979
+  }
+ ]
 }
