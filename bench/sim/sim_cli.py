@@ -10,7 +10,12 @@ Mirrors behaviour verified live against Flagsmith Cloud (see references/cli-comm
 State lives in $SIM_STATE (JSON). Fault injection:
 - SIM_FAIL="flag update --segment"   -> that command reports an error (once per match string)
 - SIM_DRIFT="user_3:org_id=acme"     -> after the next segment override write, re-tag that identity
+- SIM_CLONE_EVAL="on"                -> every `evaluate -e <clone key>` answers on (or off): a wrong rehearsal
 Calls are appended to $SIM_STATE.log for assertions.
+
+`environment clone <env> <name>` copies the feature states into st["clones"][<new key>]; `-e <key>` on
+`flag update|get|delete|list` and `evaluate` then reads and writes that clone instead of the main environment.
+A clone has no identities: `evaluate --trait k=v` overlays transient traits for that one evaluation.
 """
 
 from __future__ import annotations
@@ -56,7 +61,7 @@ def positional(args: list[str], skip: int, gh: bool = False) -> list[str]:
     res, i = [], skip
     takes_value = {"--segment", "--identifier", "--rules", "--description", "--feature", "--identity",
                    "--trait", "--jq", "-e", "-p", "--title", "--body", "--label", "--comment", "--state",
-                   "--json", "--limit", "-R", "--search", "-X", "--add-label"}
+                   "--json", "--limit", "-R", "--search", "-X", "--add-label", "--environment"}
     while i < len(args):
         a = args[i]
         if a in takes_value and (gh or a != "--json"):
@@ -99,8 +104,19 @@ def find_segment(st: dict, ref: str) -> dict:
     return matches[0]
 
 
-def feature(st: dict, name: str) -> dict:
-    f = st["features"].get(name)
+def env_scope(st: dict, args: list[str]) -> tuple[dict, bool]:
+    """(feature states, is_clone) for the environment named by -e / --environment (default: main)."""
+    key = opt(args, "-e") or opt(args, "--environment")
+    if not key or key in (st["env_key"], st["env_name"]):
+        return st["features"], False
+    clone = st.get("clones", {}).get(key)
+    if clone is None:
+        err(f'environment "{key}" not found')
+    return clone["features"], True
+
+
+def feature(st: dict, name: str, feats: dict | None = None) -> dict:
+    f = (st["features"] if feats is None else feats).get(name)
     if not f or f.get("archived"):
         err(f'feature "{name}" not found in project 1')
     return f
@@ -122,9 +138,16 @@ def rule_match(traits: dict, rules: dict) -> bool:
     return match_rule(rules)
 
 
-def evaluate(st: dict, flag: str, ident: str) -> dict:
-    f = feature(st, flag)
-    traits = st["identities"].get(ident, {})
+def evaluate(st: dict, flag: str, ident: str, args: list[str] | None = None) -> dict:
+    feats, is_clone = env_scope(st, args or [])
+    f = feature(st, flag, feats)
+    forced = os.environ.get("SIM_CLONE_EVAL")
+    if is_clone and forced:
+        return {"name": flag, "enabled": forced == "on", "value": None, "reason": "SIM_CLONE_EVAL"}
+    traits = {} if is_clone else dict(st["identities"].get(ident, {}))
+    for kv in opts_all(args or [], "--trait"):
+        k, _, v = kv.partition("=")
+        traits[k] = v
     ovr = f["identity_overrides"].get(ident)
     if ovr is not None:
         return {"name": flag, "enabled": ovr, "value": None, "reason": "IDENTITY_OVERRIDE"}
@@ -150,6 +173,32 @@ def fs_main(args: list[str]) -> None:
     if c0 == "config":
         return out({"environment": {"name": st["env_name"], "source": "env", "value": st["env_key"]},
                     "project": {"source": "env", "value": "demo"}})
+
+    if c0 == "environment":
+        clones = st.setdefault("clones", {})
+        if c1 == "clone":
+            src, name = pos[2], pos[3]
+            if src not in (st["env_name"], st["env_key"]):
+                err(f'environment "{src}" not found')
+            if name == st["env_name"] or any(c["name"] == name for c in clones.values()):
+                err(f'environment "{name}" already exists')
+            st["next_id"] += 1
+            key = f"clonekey{st['next_id']}"
+            clones[key] = {"id": st["next_id"], "name": name,
+                           "features": {n: {**json.loads(json.dumps(f)), "identity_overrides": {}}
+                                        for n, f in st["features"].items()}}
+            save(st)
+            sys.stderr.write(f"✓ Cloned environment {src} to {name}\n")
+            return out({"id": st["next_id"], "name": name, "api_key": key, "project": 1})
+        if c1 == "delete":
+            ref = pos[2]
+            key = next((k for k, c in clones.items() if ref in (k, c["name"])), None)
+            if key is None:
+                err(f'environment "{ref}" not found')
+            del clones[key]
+            save(st)
+            sys.stderr.write(f"✓ Deleted environment {ref}\n")
+            return
 
     if c0 == "feature":
         if c1 == "list":
@@ -182,8 +231,9 @@ def fs_main(args: list[str]) -> None:
         if c1 == "delete":
             s = find_segment(st, pos[2])
             st["segments"] = [x for x in st["segments"] if x["id"] != s["id"]]
-            for f in st["features"].values():
-                f["segment_overrides"] = [o for o in f["segment_overrides"] if o["segment"] != s["id"]]
+            for feats in [st["features"]] + [c["features"] for c in st.get("clones", {}).values()]:
+                for f in feats.values():
+                    f["segment_overrides"] = [o for o in f["segment_overrides"] if o["segment"] != s["id"]]
             save(st)
             sys.stderr.write(f"✓ Deleted segment {s['name']} ({s['id']})\n")
             return
@@ -191,16 +241,17 @@ def fs_main(args: list[str]) -> None:
     if c0 == "flag":
         name = pos[2] if len(pos) > 2 else None
         seg_ref, ident = opt(args, "--segment"), opt(args, "--identifier")
+        feats, is_clone = env_scope(st, args)
         if c1 == "list":
             fname = opt(args, "--feature")
-            f = feature(st, fname)
+            f = feature(st, fname, feats)
             if "--identities" in args:
                 return out([{"feature": fname, "type": "standard", "identifier": i, "enabled": v, "value": None}
                             for i, v in f["identity_overrides"].items()])
             return out([{"feature": fname, "type": "standard",
                          "segment": {"id": o["segment"], "name": next((s["name"] for s in st["segments"] if s["id"] == o["segment"]), "")},
                          "priority": i, "enabled": o["enabled"], "value": None} for i, o in enumerate(f["segment_overrides"])])
-        f = feature(st, name)
+        f = feature(st, name, feats)
         if c1 == "get":
             if seg_ref:
                 s = find_segment(st, seg_ref)
@@ -224,7 +275,7 @@ def fs_main(args: list[str]) -> None:
                 else:
                     f["segment_overrides"].insert(0, {"segment": s["id"], "enabled": bool(val)})
                 drift = os.environ.get("SIM_DRIFT")
-                if drift and not st.get("_drifted"):
+                if drift and not st.get("_drifted") and not is_clone:
                     who, kv = drift.split(":", 1)
                     k, v = kv.split("=", 1)
                     st["identities"].setdefault(who, {})[k] = v
@@ -232,7 +283,8 @@ def fs_main(args: list[str]) -> None:
                 save(st)
                 return out({"feature": name, "segment": {"id": s["id"], "name": s["name"]}, "priority": 0, "enabled": bool(val), "value": None})
             if ident:
-                st["identities"].setdefault(ident, {})  # real CLI silently creates unknown identities
+                if not is_clone:
+                    st["identities"].setdefault(ident, {})  # real CLI silently creates unknown identities
                 f["identity_overrides"][ident] = bool(val)
                 save(st)
                 return out({"feature": name, "identifier": ident, "enabled": bool(val), "value": None})
@@ -254,7 +306,7 @@ def fs_main(args: list[str]) -> None:
             return
 
     if c0 == "evaluate":
-        return out(evaluate(st, pos[1], opt(args, "--identity")))
+        return out(evaluate(st, pos[1], opt(args, "--identity"), args))
 
     if c0 == "api":
         path = pos[1]

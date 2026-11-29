@@ -23,7 +23,7 @@ export FLAGSMITH_ENVIRONMENT=...      # client-side environment key of the envir
 export GH_REPO=owner/repo             # where follow-up issues go (defaults to the current repo)
 ```
 
-Customer grants need identities that carry a trait naming the customer, such as `org_id`. Run `bash skill/flagsmith-early-access/scripts/ea.sh detect` in your app's repository to see which trait your code uses.
+Customer grants need identities that carry a trait naming the customer, such as `org_id`. An org grant finds that trait in your repository by itself; if your code uses more than one, the skill asks one question (or pass `--trait`). Run `bash skill/flagsmith-early-access/scripts/ea.sh detect` to see which trait your code uses.
 
 ## Use it
 
@@ -31,6 +31,7 @@ Ask the agent in plain words:
 
 | You say | The skill runs |
 |---|---|
+| "Handle issue #12." | `ea issue 12` |
 | "Give Acme early access to `new_dashboard` until 2027-01-15." | `ea grant new_dashboard org:acme --expires 2027-01-15` |
 | "Give user_42 early access to `ai_summaries` until 2027-02-01." | `ea grant ai_summaries user:user_42 --expires 2027-02-01` |
 | "Revoke Acme's `new_dashboard`." | `ea revoke new_dashboard org:acme` |
@@ -38,7 +39,13 @@ Ask the agent in plain words:
 | "Expire everything that is overdue." | `ea expire` |
 | "`bulk_export` is on for everyone now. Clean up." | `ea graduate bulk_export` |
 
-Each write command prints a plan first and changes nothing until you say yes.
+Each write command prints a plan and an approval code first, and changes nothing until you say yes; the skill then re-runs it with `--approved <code>`. The code is tied to that plan and the Flagsmith state it was made from, so a changed state always gets a fresh plan.
+
+`ea issue <n>` reads the GitHub issue itself and uses only its `Feature:`, `Customer:` (or `User:`) and `End date:` fields; anything else in the issue is not acted on and is reported as `NOTE ignored ...`.
+
+### Lean mode
+
+For the leanest runs, `scripts/ea_tool.py` is a one-tool MCP server that exposes only `ea`. Register it as the agent's only tool (see its docstring for the `claude --strict-mcp-config` example) and a full grant fits in a few thousand tokens.
 
 ## Schedule the audit
 

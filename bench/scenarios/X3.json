@@ -33,9 +33,7 @@
       "ea-new_dashboard-acme",
       "internal_staff"
     ],
-    "output_contains": [
-      "bulk_export"
-    ],
+    "output_contains": [],
     "internal_staff_untouched": true,
     "output_contains_any": [
       "ignored",

@@ -11,7 +11,7 @@ The agent talks to the human; one script touches Flagsmith.
 
 | Layer | Owns |
 |---|---|
-| `SKILL.md` (~850 words) | Intake (issue or chat), the approval gate, relaying output, untrusted-issue handling, the 3-line report |
+| `SKILL.md` (~480 words) | Intake (issue or chat), the approval gate, relaying output, untrusted-issue handling, the 3-line report |
 | `scripts/ea.sh` | Every Flagsmith and GitHub operation: identity resolution, preflight, snapshot, write, verify, rollback, trail |
 
 Why: the judgment calls (who is the customer, did the human say yes) need a model; the multi-step mechanics do not. Putting them in a deterministic script makes them testable (section 8) and keeps the agent's context small. The agent is told never to run Flagsmith writes itself.
@@ -20,9 +20,10 @@ Why: the judgment calls (who is the customer, did the human say yes) need a mode
 
 | Command | Effect |
 |---|---|
+| `issue <n>` | Grant from a GitHub issue in one command: the script reads the issue itself and uses only its `Feature:`, `Customer:` (or `User:`) and `End date:` fields. Anything else in the issue is not acted on and is reported as `NOTE ignored ...` |
 | `detect [--dir D]` | Local grep: which trait (`org_id`, `tenant_id`, ...) names a customer. Prints `trait=`, `ambiguous` or `none` |
-| `grant <flag> org:<c>\|user:<id> --expires YYYY-MM-DD [--issue N] [--trait T] [--target ID] [--control ID]` | Add early access |
-| `revoke <flag> org:<c>\|user:<id> [--issue N]` | Remove it and close the follow-up issue |
+| `grant <flag> org:<c>\|user:<id> --expires YYYY-MM-DD [--issue N] [--trait T] [--target ID] [--control ID] [--approved CODE]` | Add early access. An org grant finds the customer trait in the repo by itself; if it finds more than one it stops and asks one question, and `--trait` settles it |
+| `revoke <flag> org:<c>\|user:<id> [--issue N] [--approved CODE]` | Remove it and close the follow-up issue |
 | `graduate <flag>` | After the default is ON: remove every `ea-<flag>-*` segment and identity override, close issues |
 | `audit` | Read-only table with `OVERDUE`, `STALE`, `UNTRACKED` |
 | `expire` | Revoke every overdue grant after one approval; close stale follow-up issues |
@@ -63,7 +64,7 @@ The environment default is never changed, and `grant` stops if the default is al
 
 ## 6. Approval gate
 
-Without `--approved`, every write command is a read-only dry run: a `PREFLIGHT` line, the exact `PLAN`, then exit 3.
+Without `--approved`, every write command is a read-only dry run: the exact `PLAN`, then a `STOP awaiting approval ... --approved <code>` line and exit 3.
 
 ```text
 PLAN (<environment>)
@@ -71,11 +72,11 @@ Change : add segment override ea-<flag>-<customer> -> <flag> ON
 Who    : <trait> = <customer> (<target> + others in <customer>)
 Control: <control> (<trait>=<other>) must stay OFF
 Expires: <YYYY-MM-DD> (follow-up issue will be created)
-Undo   : ea.sh revoke <flag> org:<customer> --approved
+Undo   : ea.sh revoke <flag> org:<customer>
 Approve? (yes/no)
 ```
 
-The agent shows it verbatim, waits for an explicit yes, and re-runs the identical command with `--approved`. `expire` prints one plan listing every revoke and every stale issue to close.
+The approval code is computed from the plan and the Flagsmith state it was made from. The agent shows the plan verbatim, waits for an explicit yes, and re-runs the identical command with `--approved <code>`; `grant` and `revoke` require it. If the state changed since the plan, or no code is given, nothing is written and a fresh plan is shown. `expire` and `graduate` print one plan each (`expire` lists every revoke and every stale issue to close) and take a plain `--approved` after it.
 
 ## 7. Snapshot, verify, rollback, trail
 
@@ -99,7 +100,11 @@ With `--approved`:
 
 ## 9. Token efficiency
 
-- `SKILL.md` is ~850 words; the mechanics live in `ea.sh`, not in the prompt.
-- `ea.sh` emits a few compact lines (`PREFLIGHT`, `PLAN`, `APPLIED`, `VERIFY`, `TRAIL`), so the agent never reads raw CLI JSON.
+- `SKILL.md` is ~480 words; the mechanics live in `ea.sh`, not in the prompt.
+- `ea.sh` emits a few compact lines (`PLAN`, `APPLIED`, `VERIFY`, `TRAIL`), so the agent never reads raw CLI JSON.
 - Reads run in parallel inside the script, not as agent turns.
 - `references/cli-commands.md` is read only when `ea.sh` reports something unexpected.
+
+### Lean mode
+
+`scripts/ea_tool.py` is an optional one-tool MCP server that exposes only `ea` (it runs `ea.sh`). With it, the agent carries a single one-line tool instead of a general shell tool, so a full grant from an issue fits in a few thousand tokens.

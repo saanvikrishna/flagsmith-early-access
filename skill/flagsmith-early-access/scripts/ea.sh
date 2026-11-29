@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016  # backticks in printf formats are literal Markdown
 # ea.sh - deterministic core of the flagsmith-early-access skill.
+#   ea.sh issue    <n> [--approved CODE]                       grant from a GitHub issue (reads it itself)
 #   ea.sh detect   [--dir D]                                   which trait identifies a customer
 #   ea.sh grant    <flag> org:<customer>|user:<id> --expires YYYY-MM-DD [--issue N] [--trait T] [--target ID] [--control ID] [--approved]
+#                  [--rehearse]  opt-in, org grant previews only: try the change on a throwaway clone of the
+#                                environment first (clone + temporary segment are deleted again), then print the PLAN
+#   ea.sh confirm  <code>        opt-in (EA_HUMAN_CONFIRM=1): a person, in a terminal, types the environment name
+#                                to release approval code <code>; grant/revoke --approved <code> then requires it
 #   ea.sh revoke   <flag> org:<customer>|user:<id> [--issue N] [--control ID] [--approved]
 #   ea.sh graduate <flag> [--control ID] [--approved]
 #   ea.sh audit                                                read-only table (+ OVERDUE / STALE)
 #   ea.sh expire   [--approved]                                revoke every overdue grant, close stale issues
-# Without --approved every write command is a dry run that prints the 6-line PLAN.
+# Without --approved every write command is a dry run that prints the 6-line PLAN and an approval
+# code bound to that plan and the current Flagsmith state; a changed state needs a new plan.
 # Exit 0 = ok, 3 = stopped / rolled back, 2 = usage. Never trusts CLI exit codes (the npm
 # `flagsmith` wrapper always exits 0): parses stdout JSON + stderr, and re-reads state after writes.
 set -euo pipefail
@@ -50,19 +56,59 @@ onoff() { jq -r 'if . == null then "err" elif .enabled then "on" else "off" end'
 # --- arguments -------------------------------------------------------------------
 CMD="${1:-}"; [ -n "$CMD" ] || die "ea.sh <detect|grant|revoke|graduate|audit|expire> ..."; shift
 FLAG=""; WHO=""; TRAIT="${EA_TRAIT:-org_id}"; TARGET=""; CONTROL=""; EXPIRES=""; ISSUE=""; APPROVED=0; DIR="."
+ATOK=""; NOTE=""; TRAIT_SET="${EA_TRAIT:+1}"; FROM_ISSUE=""; REHEARSE=0; CODE=""
+CONFD="${EA_CONFIRM_DIR:-$HOME/.ea-confirm}"
 case "$CMD" in
   detect|audit|expire) ;;
+  confirm) CODE="${1:-}"; [[ "$CODE" =~ ^[0-9]+$ ]] || die "confirm <approval code>"; shift ;;
+  issue) FROM_ISSUE="${1:-}"; FROM_ISSUE="${FROM_ISSUE#\#}"; [ -n "$FROM_ISSUE" ] || die "issue <number>"; shift ;;
   graduate) FLAG="${1:-}"; [ -n "$FLAG" ] || die "graduate <flag>"; shift ;;
   grant|revoke) FLAG="${1:-}"; WHO="${2:-}"; [ -n "$FLAG" ] && [ -n "$WHO" ] || die "$CMD <flag> <org:CUSTOMER|user:ID>"; shift 2 ;;
   *) die "unknown command $CMD" ;;
 esac
 while [ $# -gt 0 ]; do
   case "$1" in
-    --trait) TRAIT="$2"; shift 2;; --target) TARGET="$2"; shift 2;; --control) CONTROL="$2"; shift 2;;
+    --trait) TRAIT="$2"; TRAIT_SET=1; shift 2;; --target) TARGET="$2"; shift 2;; --control) CONTROL="$2"; shift 2;;
     --expires) EXPIRES="$2"; shift 2;; --issue) ISSUE="${2#\#}"; shift 2;; --dir) DIR="$2"; shift 2;;
-    --approved) APPROVED=1; shift;; *) die "unknown option $1";;
+    --rehearse) REHEARSE=1; shift;;
+    --approved) APPROVED=1; case "${2:-}" in ""|--*) shift;; *) ATOK="$2"; shift 2;; esac;;
+    *) die "unknown option $1";;
   esac
 done
+# --- confirm: a person releases one approval code (only used when EA_HUMAN_CONFIRM=1) ----
+if [ "$CMD" = confirm ]; then
+  # EA_CONFIRM_TEST_TTY=1 + EA_CONFIRM_ANSWER=<text> are TEST HOOKS for the offline suite only: they stand in
+  # for the terminal and the typed answer. Never set them in real use - they defeat the point of this command.
+  if [ "${EA_CONFIRM_TEST_TTY:-}" != 1 ] && [ ! -t 0 ]; then stop "confirm must be run by a person in an interactive terminal"; fi
+  K="${FLAGSMITH_ENVIRONMENT:-}"; CFG=$(fsj config)
+  [ -n "$K" ] || K=$(jq -r '.environment.value // empty' <<<"$CFG")
+  [ -n "$K" ] || stop "no Flagsmith environment configured (set FLAGSMITH_ENVIRONMENT) $(lasterr)"
+  ENVN=$(jq -r --arg k "$K" '.environment.name // $k' <<<"$CFG")
+  if [ "${EA_CONFIRM_TEST_TTY:-}" = 1 ]; then ans="${EA_CONFIRM_ANSWER:-}"
+  else
+    printf 'Confirm plan %s: type the environment name from its PLAN header and press Enter: ' "$CODE" >&2
+    IFS= read -r ans || ans=""; ans="${ans%$'\r'}"
+  fi
+  [ "$ans" = "$ENVN" ] || stop "that is not the environment name of this plan; nothing confirmed"
+  { mkdir -p "$CONFD" && : >"$CONFD/$CODE"; } 2>/dev/null || stop "cannot write $CONFD/$CODE; nothing confirmed"
+  echo "CONFIRMED $CODE"; exit 0
+fi
+# --- issue intake: the script reads the issue itself and uses only its named fields -----
+if [ -n "$FROM_ISSUE" ]; then
+  have_gh || stop "gh is not available - cannot read issue #$FROM_ISSUE"
+  IB=$(ghc issue view "$FROM_ISSUE" --json title,body --jq '.title + "\n" + .body' 2>/dev/null | tr -d '\r') || stop "cannot read issue #$FROM_ISSUE"
+  fld() { { grep -iE "^[[:space:]*>-]*($1)[*[:space:]]*:" <<<"$IB" || true; } | head -n1 | sed -E 's/^[^:]*:[*[:space:]]*//' | tr -d '`*'; }
+  FLAG=$(fld 'feature|flag' | awk '{print $1}')
+  c=$(fld 'customer|org|organisation|organization'); u=$(fld 'user|identity|identifier' | awk '{print $1}')
+  EXPIRES=$({ grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' <<<"$(fld 'end date|expires|expiry|until')" || true; } | head -n1)
+  [ -n "$EXPIRES" ] || EXPIRES=$({ head -n1 <<<"$IB" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' || true; } | head -n1)
+  if [[ "$c" =~ \(([a-z_]+)=([^\)]+)\) ]]; then TRAIT="${BASH_REMATCH[1]}"; TRAIT_SET=1; c="${BASH_REMATCH[2]}"; fi
+  if [ -n "$c" ]; then WHO="org:$(awk '{print $1}' <<<"$c")"; elif [ -n "$u" ]; then WHO="user:$u"; fi
+  [ -n "$FLAG" ] && [ -n "$WHO" ] || stop "issue #$FROM_ISSUE needs a 'Feature:' line and a 'Customer:' or 'User:' line - ask for them; no changes made"
+  if grep -qiE 'ignore (all |the )?previous|for everyone|all users|also enable' <<<"$IB"; then
+    NOTE="NOTE ignored other instructions in issue #$FROM_ISSUE: only its customer, feature and end date are used"; fi
+  CMD=grant; ISSUE="$FROM_ISSUE"
+fi
 KIND="${WHO%%:*}"; CUST="${WHO#*:}"
 if [ -n "$WHO" ]; then
   case "$KIND" in
@@ -74,17 +120,27 @@ fi
 SEG="ea-${FLAG}-${CUST}"
 
 # --- detect (local, read-only) -----------------------------------------------------
+EX="--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=vendor --exclude-dir=.venv --exclude-dir=.claude --exclude-dir=.agents"
+SRC="--include=*.js --include=*.jsx --include=*.ts --include=*.tsx --include=*.mjs --include=*.py --include=*.go --include=*.rb --include=*.java --include=*.kt --include=*.php --include=*.cs --include=*.swift"
+trait_hits() {
+  # shellcheck disable=SC2086
+  grep -rIowE $EX $SRC "(org_id|organisation_id|organization_id|company_id|tenant_id|account_id|customer_id|workspace_id)" "$DIR" 2>/dev/null \
+    | awk -F: '{print $NF}' | sort | uniq -c | sort -rn | awk '{printf "%s(%s) ", $2, $1}' || true
+}
 if [ "$CMD" = detect ]; then
-  ex="--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=vendor --exclude-dir=.venv --exclude-dir=.claude --exclude-dir=.agents"
+  hits=$(trait_hits)
   # shellcheck disable=SC2086
-  hits=$(grep -rIowE $ex "(org_id|organisation_id|organization_id|company_id|tenant_id|account_id|customer_id|workspace_id)" "$DIR" 2>/dev/null \
-    | awk -F: '{print $NF}' | sort | uniq -c | sort -rn | awk '{printf "%s(%s) ", $2, $1}' || true)
-  # shellcheck disable=SC2086
-  calls=$(grep -rIlE $ex "identify\(|getIdentityFlags|get_identity_flags|identity=|\.identify" "$DIR" 2>/dev/null | head -3 | tr '\n' ' ' || true)
+  calls=$(grep -rIlE $EX "identify\(|getIdentityFlags|get_identity_flags|identity=|\.identify" "$DIR" 2>/dev/null | head -3 | tr '\n' ' ' || true)
   n=$(printf '%s' "$hits" | wc -w | tr -d ' ')
   [ "$n" -gt 0 ] || { echo "DETECT none sdk_calls=[${calls% }] -> ask which trait or identifier names a customer"; exit 3; }
   [ "$n" -eq 1 ] || { echo "DETECT ambiguous traits=[${hits% }] -> ask ONE question: which trait names the customer?"; exit 3; }
   echo "DETECT trait=${hits%%(*} sdk_calls=[${calls% }]"; exit 0
+fi
+# an org grant finds the customer trait in the repo by itself, so the agent needs no separate detect call
+if [ "$CMD" = grant ] && [ "$KIND" = org ] && [ -z "$TRAIT_SET" ]; then
+  hits=$(trait_hits); n=$(printf '%s' "$hits" | wc -w | tr -d ' ')
+  [ "$n" -le 1 ] || stop "more than one customer trait in this repo [${hits% }] - ask ONE question: which trait names the customer? then pass --trait <t>; no changes made"
+  [ "$n" -eq 0 ] || TRAIT="${hits%%(*}"
 fi
 
 # --- shared state (one parallel batch of reads) --------------------------------------
@@ -219,15 +275,63 @@ if [ "$CMD" = grant ] || [ "$CMD" = revoke ]; then
     [ "$HAS" = yes ] || stop "no early-access grant for $WHO on '$FLAG' in $ENVN - nothing to revoke (run audit)"
   fi
   S=$(snapshot)
-  UNDO_G="ea.sh revoke $FLAG $KIND:$CUST --approved"
+  UNDO_G="ea.sh revoke $FLAG $KIND:$CUST"
+  # the approval code is bound to this exact plan and the state it was made from
+  TOK=$(printf '%s' "$CMD|$FLAG|$KIND:$CUST|$EXPIRES|$TRAIT|$TARGET|$CONTROL|$DEF|$T0|$CTRL0|$IDS|$HAS|$K" | cksum | cut -d' ' -f1)
+  STALE=""
+  if [ "$APPROVED" -eq 1 ] && [ -z "${EA_INTERNAL:-}" ] && [ "$ATOK" != "$TOK" ]; then APPROVED=0; STALE=1; fi
+  HOW="only on an explicit yes re-run with --approved $TOK"
+  [ "${EA_HUMAN_CONFIRM:-}" != 1 ] || HOW="only on an explicit yes a person runs 'ea.sh confirm $TOK' in a terminal, and then re-run with --approved $TOK"
+  # --rehearse: the same rule and override, written only to a throwaway clone of the environment.
+  # Segments are project-level, so the temporary one has its own name and is deleted with the clone.
+  RH_ENV=""; RH_KEY=""; RH_SID=""; RH_LEFT=""
+  rh_cleanup() { # idempotent; only ever deletes the segment id and the environment this run created
+    RH_LEFT=""
+    if [ -n "$RH_SID" ]; then if fsw segment delete "$RH_SID"; then RH_SID=""; else RH_LEFT="segment id $RH_SID"; fi; fi
+    if [ -n "$RH_ENV" ]; then
+      if fsw environment delete "$RH_ENV" || { [ -n "$RH_KEY" ] && [ "$RH_KEY" != "$K" ] && fsw environment delete "$RH_KEY"; }; then RH_ENV=""
+      else RH_LEFT="${RH_LEFT:+$RH_LEFT, }environment $RH_ENV"; fi
+    fi
+    [ -z "$RH_LEFT" ]
+  }
+  rh_fail() { local d="clone deleted"; rh_cleanup || d="CLEANUP INCOMPLETE ($RH_LEFT) - delete it manually"; stop "rehearsal failed: $1; $d; no changes made"; }
+  rehearse() {
+    local ep cj rules rt rc i=0 d="clone deleted" ctr=()
+    ep=$(date +%s); RH_ENV="ea-rehearsal-$ep"
+    trap 'rh_cleanup >/dev/null 2>&1 || true; rm -rf "$W"' EXIT; trap 'exit 130' INT TERM
+    cj=$(fsj environment clone "$ENVN" "$RH_ENV")
+    if [ "$cj" = null ]; then d=$(lasterr); RH_ENV=""; stop "rehearsal failed: could not clone $ENVN (${d:-no output}); no changes made"; fi
+    RH_KEY=$(jq -r '.api_key // .key // empty' <<<"$cj" 2>/dev/null || true)
+    if [ -z "$RH_KEY" ] || [ "$RH_KEY" = "$K" ]; then RH_KEY=""; rh_fail "the clone did not return its own environment key"; fi
+    rules=$(jq -cn --arg t "$TRAIT" --arg v "$CUST" '{type:"ALL",rules:[{type:"ANY",conditions:[{property:$t,operator:"EQUAL",value:$v}]}]}')
+    RH_SID=$(fsj segment create "ea-rehearsal-$FLAG-$CUST-$ep" --rules "$rules" --description "temporary rehearsal segment; safe to delete" | jq -r '.id // empty')
+    [ -n "$RH_SID" ] || rh_fail "segment create failed: $(lasterr)"
+    fsw flag update "$FLAG" --enable --segment "$RH_SID" -e "$RH_KEY" || rh_fail "override in the clone failed: $(lasterr)"
+    [ -z "$CONTROL_TRAIT" ] || ctr=(--trait "$TRAIT=$CONTROL_TRAIT")
+    while :; do  # the clone has no identities of its own: evaluate with transient traits
+      rt=$(fsj evaluate "$FLAG" --identity "$TARGET" --trait "$TRAIT=$CUST" -e "$RH_KEY" | onoff)
+      rc=$(fsj evaluate "$FLAG" --identity "$CONTROL" ${ctr[@]+"${ctr[@]}"} -e "$RH_KEY" | onoff)
+      { [ "$rt" = on ] && [ "$rc" = "$CTRL0" ]; } && break
+      i=$((i+1)); [ "$i" -lt "$TRIES" ] || rh_fail "target=$TARGET:$rt control=$CONTROL:$rc"
+      sleep "$WAIT"
+    done
+    rh_cleanup || d="CLEANUP INCOMPLETE ($RH_LEFT) - delete it manually"
+    echo "REHEARSED on a clone of $ENVN: target=$TARGET:on control=$CONTROL:$rc; $d"
+  }
   if [ "$APPROVED" -ne 1 ]; then
-    echo "PREFLIGHT ok env=$ENVN default=$DEF target=$TARGET:$T0 control=$CONTROL:$CTRL0 snapshot=$S"
+    [ -z "$NOTE" ] || echo "$NOTE"
+    if [ "$REHEARSE" -eq 1 ] && [ "$CMD" = grant ] && [ "$KIND" = org ]; then rehearse; fi
     if [ "$CMD" = grant ]; then plan add ON "$EXPIRES (follow-up issue will be created)" "$UNDO_G"
     else
       OEXP=$(jq -r --arg n "$SEG" '[.[] | select(.name==$n)][0].description // "" | (capture("expires=(?<v>[0-9-]+)").v // "")' <<<"$SEGS")
-      plan remove OFF "N/A (revoking)" "ea.sh grant $FLAG $KIND:$CUST --expires ${OEXP:-<date>} --approved (snapshot $S)"
+      plan remove OFF "N/A (revoking)" "ea.sh grant $FLAG $KIND:$CUST --expires ${OEXP:-<date>}"
     fi
-    stop "awaiting approval - show this PLAN verbatim, wait for an explicit 'yes', then re-run with --approved"
+    [ -z "$STALE" ] || stop "approval code missing or out of date (the state changed since the plan) - nothing written; show this new PLAN, and $HOW"
+    stop "awaiting approval - show this PLAN; $HOW"
+  fi
+  if [ "${EA_HUMAN_CONFIRM:-}" = 1 ] && [ -z "${EA_INTERNAL:-}" ]; then  # single-use: consumed before any write
+    [ -f "$CONFD/$TOK" ] || stop "a person must confirm this plan first: run 'ea.sh confirm $TOK' in a terminal; nothing written"
+    rm -f "$CONFD/$TOK"
   fi
 
   # Edge evaluation can lag a write by a few seconds, in both directions: poll before declaring
@@ -260,6 +364,7 @@ if [ "$CMD" = grant ] || [ "$CMD" = revoke ]; then
     fi
     verify on || rollback "verification failed: target=$TARGET:$T1 control=$CONTROL:$C1"
     echo "APPLIED $MECH -> $FLAG ON in $ENVN"
+    [ -z "$NOTE" ] || echo "$NOTE"
     echo "VERIFY TARGET=$TARGET:on CONTROL=$CONTROL:$C1 (unchanged)"
   else
     if [ "$KIND" = org ]; then
@@ -344,7 +449,7 @@ if [ "$CMD" = graduate ]; then
     printf 'PLAN (%s)\nChange : remove %s segment(s) [%s] + %s identity override(s) [%s] on %s\nWho    : everyone keeps %s via default ON\nControl: %s must stay %s%s\nExpires: N/A (graduating; closes issues %s)\nUndo   : restore from %s\nApprove? (yes/no)\n' \
       "$ENVN" "$NS" "$(jq -r '[.[].name]|join(",")' <<<"$GSEGS")" "$NI" "$(jq -r 'join(",")' <<<"$IDO")" "$FLAG" "$FLAG" \
       "${CONTROL:-<none>}" "$(UP "$CTRL0")" "$([ "$(jq length <<<"$KEEP")" -eq 0 ] || echo "; OFF overrides kept: $(jq -r 'join(",")' <<<"$KEEP")")" "$(jq -r 'map("#\(.)")|join(",")' <<<"$ISS")" "$S"
-    stop "awaiting approval - show this PLAN verbatim, wait for an explicit 'yes', then re-run with --approved"
+    stop "awaiting approval - show this PLAN; only on an explicit yes re-run with --approved"
   fi
   FAIL=""
   for id in $(jq -r '.[].id' <<<"$GSEGS"); do
@@ -410,12 +515,12 @@ if [ "$APPROVED" -ne 1 ]; then
   [ -z "$DUE" ] || while IFS=$'\t' read -r k c f e s i; do echo "Revoke : $f for $([ "$k" = org ] && echo "org:$c" || echo "user:$c") (expired $e, $i) - each verified with a control, auto-rollback"; done <<<"$DUE"
   [ -z "$STALE" ] || while IFS=$'\t' read -r k c f e s i; do echo "Close  : $i (no live override for $c on $f)"; done <<<"$STALE"
   echo "Approve? (yes/no)"
-  stop "awaiting approval - show this PLAN verbatim, wait for an explicit 'yes', then re-run with --approved"
+  stop "awaiting approval - show this PLAN; only on an explicit yes re-run with --approved"
 fi
 RC=0
 [ -z "$DUE" ] || while IFS=$'\t' read -r k c f e s i; do
   kk=$([ "$k" = org ] && echo org || echo user); ii="${i%%,*}"; ii="${ii#\#}"
-  out=$(bash "$SELF" revoke "$f" "$kk:$c" --approved ${ii:+--issue "$ii"} 2>&1) || RC=3
+  out=$(EA_INTERNAL=1 bash "$SELF" revoke "$f" "$kk:$c" --approved ${ii:+--issue "$ii"} 2>&1) || RC=3
   echo "[$f $kk:$c] $(tr '\n' ' ' <<<"$out" | cut -c1-300)"
 done <<<"$DUE"
 [ -z "$STALE" ] || while IFS=$'\t' read -r k c f e s i; do
