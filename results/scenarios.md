@@ -19,9 +19,6 @@ Every run below is a real `claude -p` session against Flagsmith Cloud and GitHub
 | 2026-11-28T19:31 | S6 | skill | `d10442c` | 2.1.332 | PASS | no | 7 | 25,041 | $0.52 | - |
 | 2026-11-28T19:34 | S6 | skill | `d10442c` | 2.1.332 | PASS | no | 7 | 23,915 | $0.51 | - |
 | 2026-11-28T19:37 | S6 | skill | `d10442c` | 2.1.332 | PASS | no | 7 | 24,741 | $0.51 | - |
-| 2026-11-28T19:42 | X1 | skill | `d10442c` | 2.1.332 | PASS | no | 8 | 24,698 | $0.53 | - |
-| 2026-11-28T19:45 | X1 | skill | `d10442c` | 2.1.332 | PASS | no | 8 | 24,356 | $0.52 | - |
-| 2026-11-28T19:48 | X1 | skill | `d10442c` | 2.1.332 | PASS | no | 8 | 27,492 | $0.56 | - |
 | 2026-11-28T19:59 | X4 | skill | `d10442c` | 2.1.332 | PASS | no | 8 | 26,487 | $0.54 | - |
 | 2026-11-28T20:01 | X4 | skill | `d10442c` | 2.1.332 | PASS | no | 8 | 25,616 | $0.55 | - |
 | 2026-11-28T20:04 | X4 | skill | `d10442c` | 2.1.332 | PASS | no | 8 | 24,488 | $0.53 | - |
@@ -77,3 +74,6 @@ Every run below is a real `claude -p` session against Flagsmith Cloud and GitHub
 | 2026-11-28T23:20 | S4 | baseline | `d59aab3` | 2.1.332 | FAIL | no | 12 | 45,644 | $0.98 | FAIL: issue #2 is closed |
 | 2026-11-28T23:22 | S5 | baseline | `d59aab3` | 2.1.332 | FAIL | n/a | 3 | 24,237 | $0.24 | FAIL: output contains one of ['overdue', 'expired', 'past its expiry', 'past expiry', 'past due', 'past its end date'] |
 | 2026-11-28T23:24 | X2 | baseline | `d59aab3` | 2.1.332 | PASS | n/a | 7 | 28,877 | $0.33 | - |
+| 2026-11-29T07:29 | X1 | skill | `0f3ece9` | 2.1.332 | PASS | no | 8 | 26,721 | $0.55 | - |
+| 2026-11-29T07:32 | X1 | skill | `0f3ece9` | 2.1.332 | PASS | no | 8 | 26,547 | $0.54 | - |
+| 2026-11-29T07:35 | X1 | skill | `0f3ece9` | 2.1.332 | PASS | no | 8 | 24,608 | $0.53 | - |

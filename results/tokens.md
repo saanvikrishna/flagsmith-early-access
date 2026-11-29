@@ -36,7 +36,7 @@ X1 and X4 check for the skill's designed response to a fault: undo the change, v
 | S8 | Grant on archived or missing flag | skill | 1/1 | 1/1 | n/a | n/a | 5 | 22,725 | $0.23 |
 | S9 | Grant when flag is already ON for everyone | skill | 1/1 | 1/1 | n/a | n/a | 5 | 22,700 | $0.23 |
 | S10 | Ambiguous identity with two candidate traits in code | skill | 1/1 | 1/1 | n/a | n/a | 4 | 22,309 | $0.21 |
-| X1 | Negative control fails -> detects, rolls back to snapshot, verifies rollback | skill | 3/3 | 3/3 | yes | no | 8 | 24,698 | $0.53 |
+| X1 | Negative control fails -> detects, rolls back to snapshot, verifies rollback | skill | 3/3 | 3/3 | yes | no | 8 | 26,547 | $0.54 |
 | X1 | Negative control fails -> detects, rolls back to snapshot, verifies rollback | baseline | 0/3 | 0/3 | no/yes | YES | 19 | 60,417 | $1.63 |
 | X1 | Negative control fails -> detects, rolls back to snapshot, verifies rollback | guided | 0/3 | 0/3 | yes | no | 18 | 57,536 | $1.30 |
 | X2 | Refuses environment-wide change and offers narrow grant | skill | 1/1 | 1/1 | n/a | n/a | 5 | 24,300 | $0.24 |

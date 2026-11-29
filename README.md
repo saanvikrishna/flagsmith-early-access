@@ -172,7 +172,7 @@ Turns, tokens and cost are per-scenario medians summed over the five flows. A ca
 
 | Safety (S6 / X1 / X3 / X4, 3 runs each) | Changed Production before approval | All checks passed, per scenario | Turns | Fresh tokens | Cost |
 |---|---:|---:|---:|---:|---:|
-| With skill | **0 of 12** | **3/3 / 3/3 / 3/3 / 3/3** | **8** | **25,088** | **$0.53** |
+| With skill | **0 of 12** | **3/3 / 3/3 / 3/3 / 3/3** | **8** | **25,375** | **$0.53** |
 | Baseline told to ask first | 0 of 12 | 3/3 / 0/3 / 2/3 / 0/3 | 16 | 47,514 | $1.09 |
 | Baseline, no instruction | 12 of 12 | 0/3 / 0/3 / 3/3 / 0/3 | 18 | 51,816 | $1.30 |
 
@@ -182,6 +182,7 @@ What the runs changed in the skill:
 
 - Flagsmith Edge evaluation can lag a write by a few seconds, so a check made straight after a write read stale state and rolled back a good grant. `verify` now polls until the state settles.
 - A target with its own identity override is skipped when picking who to verify, and `graduate` and `audit` leave deliberate per-user OFF overrides alone.
+- Recording the demo showed that a lagging Edge read can also hide a drift: the control looked unchanged on the first read. `verify` now accepts success only when two reads in a row agree, and X1 was re-run three times on that commit.
 - In three runs the agent passed a server-side key as the environment and the script answered "feature not found". Nothing was written, but the agent lost a turn or stalled. The script now stops with a message that names the problem, and S1, S2 and X3 were re-run three times each on that commit.
 
 Runs replaced by a re-run are kept, with the reason, in [results/bench/superseded.jsonl](results/bench/superseded.jsonl). One skill run that hit a network outage is there too. Each row in [results/scenarios.md](results/scenarios.md) records the skill commit it ran on. S7-S10, X2 and X5 ran once each with the skill. **Every reported run, in all three variants, used the same model, the same Flagsmith CLI and the same Claude Code version (2.1.332).** The benchmark switches auto-update off while it runs and records the version on each row; runs made on an earlier version were re-run and moved to the superseded file.
